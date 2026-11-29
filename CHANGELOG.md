@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.5.0](https://github.com/Soli0222/sui/compare/2.4.1...2.5.0) (2026-11-29)
+
+
+### 新機能
+
+* **salary:** add earnings breakdown for taxable income ([#884](https://github.com/Soli0222/sui/issues/884)) ([6ed7581](https://github.com/Soli0222/sui/commit/6ed7581601064229530cf8bcb4385825f6724451))
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency @types/node to ^26.6.11 ([#883](https://github.com/Soli0222/sui/issues/883)) ([5e662e2](https://github.com/Soli0222/sui/commit/5e662e2ef966034ea6f4be4c106c3d935994af97))
+* **deps:** update dependency lucide-react to ^1.81.0 ([#876](https://github.com/Soli0222/sui/issues/876)) ([120605d](https://github.com/Soli0222/sui/commit/120605d55ba0cecb5c904a9d22abbdaaa3ba9df8))
+* **deps:** update dependency react-router-dom to ^7.18.7 ([#881](https://github.com/Soli0222/sui/issues/881)) ([f5af3ba](https://github.com/Soli0222/sui/commit/f5af3ba3edf277cabcf7d955432c91189afe4d55))
+
 ## [2.4.1](https://github.com/Soli0222/sui/compare/2.4.0...2.4.1) (2026-11-29)
 
 
