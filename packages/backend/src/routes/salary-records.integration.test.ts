@@ -214,6 +214,19 @@ describe("salary records routes", () => {
     expect(mismatched.status).toBe(400);
   });
 
+  it("rejects an inconsistent earnings breakdown at the database constraint", async () => {
+    const record = await createSalaryRecord(testPrisma, {
+      paidOn: new Date("2026-04-15T00:00:00.000Z"),
+      grossAmount: 100000,
+      baseSalary: 100000,
+    });
+
+    await expect(testPrisma.salaryRecord.update({
+      where: { id: record.id },
+      data: { grossAmount: 90000 },
+    })).rejects.toThrow();
+  });
+
   it("allows negative net amount and omits deduction fields", async () => {
     const response = await client.post("/api/salary-records", {
       paidOn: "2026-07-01",
