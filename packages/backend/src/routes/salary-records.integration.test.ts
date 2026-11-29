@@ -191,6 +191,18 @@ describe("salary records routes", () => {
     expect(await parseJson(response)).toEqual({ error: "Earnings breakdown total must equal grossAmount" });
   });
 
+  it("rejects an earnings breakdown on bonus records", async () => {
+    const response = await client.post("/api/salary-records", {
+      paidOn: "2026-06-01",
+      kind: "bonus",
+      grossAmount: 100000,
+      baseSalary: 100000,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await parseJson(response)).toEqual({ error: "Bonus records use grossAmount as the only earning item" });
+  });
+
   it("updates earnings breakdown fields and validates the merged total", async () => {
     const record = await createSalaryRecord(testPrisma, {
       paidOn: new Date("2026-04-15T00:00:00.000Z"),
@@ -212,6 +224,18 @@ describe("salary records routes", () => {
       grossAmount: 90000,
     });
     expect(mismatched.status).toBe(400);
+
+    const bonusWithoutClearing = await client.patch(`/api/salary-records/${record.id}`, {
+      kind: "bonus",
+    });
+    expect(bonusWithoutClearing.status).toBe(400);
+
+    const bonusAfterClearing = await client.patch(`/api/salary-records/${record.id}`, {
+      kind: "bonus",
+      baseSalary: 0,
+      commutingAllowance: 0,
+    });
+    expect(bonusAfterClearing.status).toBe(200);
   });
 
   it("rejects an inconsistent earnings breakdown at the database constraint", async () => {
@@ -224,6 +248,10 @@ describe("salary records routes", () => {
     await expect(testPrisma.salaryRecord.update({
       where: { id: record.id },
       data: { grossAmount: 90000 },
+    })).rejects.toThrow();
+    await expect(testPrisma.salaryRecord.update({
+      where: { id: record.id },
+      data: { kind: "bonus" },
     })).rejects.toThrow();
   });
 

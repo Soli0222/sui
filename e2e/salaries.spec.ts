@@ -141,7 +141,7 @@ test("switches year and shows annual summary", async ({ page }) => {
 
 test("opens a salary directly and round trips every field including a negative adjustment", async ({ page }) => {
   const record = await seedSalary({
-    paidOn: new Date(`${previousScenarioYear}-12-20T00:00:00.000Z`), kind: "bonus", name: "Full bonus",
+    paidOn: new Date(`${previousScenarioYear}-12-20T00:00:00.000Z`), kind: "salary", name: "Full salary",
     grossAmount: 500000, baseSalary: 300000, fixedOvertimeAllowance: 50000,
     overtimeAllowance: 20000, commutingAllowance: 10000, employeeStockIncentivePaid: 5000,
     holidayWorkAllowance: 20000, onCallAllowance: 15000, remoteWorkAllowance: 30000,
@@ -151,8 +151,8 @@ test("opens a salary directly and round trips every field including a negative a
     employeeStockContribution: 9000, employeeStockIncentive: 10000, dcMatchingContribution: 11000,
   });
   await navigateTo(page, `/salaries/${record.id}/edit?year=${previousScenarioYear}`);
-  await expect(page.getByRole("heading", { name: /Full bonus.*編集/ })).toBeVisible();
-  await expect(page.getByLabel("種別")).toHaveValue("bonus");
+  await expect(page.getByRole("heading", { name: /Full salary.*編集/ })).toBeVisible();
+  await expect(page.getByLabel("種別")).toHaveValue("salary");
   const fields = [
     ["額面 *", "500000"], ["基本給", "300000"], ["固定残業代", "50000"],
     ["残業代", "20000"], ["通勤手当（非課税）", "10000"], ["持株会奨励金（支給）", "5000"],
@@ -167,14 +167,36 @@ test("opens a salary directly and round trips every field including a negative a
   await page.getByLabel("年末調整過不足税額").fill("-9000");
   await page.getByRole("button", { name: "変更を保存" }).click();
   await expect(page).toHaveURL(new RegExp(`/salaries\\?year=${previousScenarioYear}`));
-  await expect(page.getByRole("row", { name: /Full bonus/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Full salary/ })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("年を選択")).toHaveValue(String(previousScenarioYear));
-  await page.getByRole("row", { name: /Full bonus/ }).getByRole("button", { name: "編集" }).click();
+  await page.getByRole("row", { name: /Full salary/ }).getByRole("button", { name: "編集" }).click();
   await expect(page.getByLabel("年末調整過不足税額")).toHaveValue("-9000");
   for (const [label, value] of fields.filter(([label]) => label !== "年末調整過不足税額")) {
     await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
   }
+});
+
+test("uses gross amount as the only earning item for a bonus", async ({ page }) => {
+  await navigateTo(page, `/salaries/new?year=${scenarioYear}`);
+  await page.getByLabel("支給日 *").fill(`${scenarioYear}-06-10`);
+  await page.getByLabel("種別").selectOption("bonus");
+  await page.getByLabel("名称").fill("Summer bonus");
+  await page.getByLabel("額面 *").fill("500000");
+
+  await expect(page.getByText("賞与では額面そのものを支給項目として扱います。")).toBeVisible();
+  await expect(page.getByLabel("基本給")).toHaveCount(0);
+  const earningsSection = page.getByRole("heading", { name: "支給内訳" }).locator("..");
+  await expect(earningsSection).toContainText("賞与");
+  await expect(earningsSection).toContainText(formatCurrency(500000));
+
+  await page.getByRole("button", { name: "明細を追加" }).click();
+  await waitForReload(page);
+
+  const row = page.getByRole("row", { name: /Summer bonus/ });
+  await row.getByText(/支給内訳/).click();
+  await expect(row).toContainText("賞与");
+  await expect(row).toContainText(formatCurrency(500000));
 });
 
 test("keeps salary draft on mutation failure and refreshes without sending a second update", async ({ page }) => {

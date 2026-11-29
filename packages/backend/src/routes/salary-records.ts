@@ -37,8 +37,11 @@ function sumEarnings(record: EarningBreakdown): number {
   return earningKeys.reduce((sum, key) => sum + record[key], 0);
 }
 
-function validateEarningBreakdown(record: EarningBreakdown & { grossAmount: number }): string | null {
+function validateEarningBreakdown(record: EarningBreakdown & { grossAmount: number; kind: "salary" | "bonus" }): string | null {
   const earningTotal = sumEarnings(record);
+  if (record.kind === "bonus") {
+    return earningTotal > 0 ? "Bonus records use grossAmount as the only earning item" : null;
+  }
   if (earningTotal > 0 && earningTotal !== record.grossAmount) {
     return "Earnings breakdown total must equal grossAmount";
   }
@@ -301,8 +304,9 @@ export const salaryRecordsRoutes = new Hono()
       const data = buildUpdateData(body);
       const merged = {
         grossAmount: data.grossAmount ?? existing.grossAmount,
+        kind: data.kind ?? existing.kind,
         ...Object.fromEntries(earningKeys.map((key) => [key, data[key] ?? existing[key]])),
-      } as EarningBreakdown & { grossAmount: number };
+      } as EarningBreakdown & { grossAmount: number; kind: "salary" | "bonus" };
       const breakdownError = validateEarningBreakdown(merged);
       if (breakdownError) {
         return badRequest(c, breakdownError);

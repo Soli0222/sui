@@ -123,8 +123,8 @@ function sumEarnings(values: EarningValues) {
 }
 
 function deriveFromForm(form: SalaryForm) {
-  const earningsTotal = sumEarnings(form);
-  const taxableGrossAmount = form.grossAmount - form.commutingAllowance;
+  const earningsTotal = form.kind === "bonus" ? form.grossAmount : sumEarnings(form);
+  const taxableGrossAmount = form.kind === "bonus" ? form.grossAmount : form.grossAmount - form.commutingAllowance;
   const socialInsuranceTotal =
     form.healthInsurance +
     form.pensionInsurance +
@@ -231,7 +231,7 @@ function validateSalary(draft: SalaryDraft): EditErrors {
           : "控除額をint32の範囲の整数で入力してください。";
     }
   }
-  if (!errors.grossAmount && earningKeys.every((key) => !errors[key])) {
+  if (draft.kind === "salary" && !errors.grossAmount && earningKeys.every((key) => !errors[key])) {
     const form = fromDraft(draft);
     const earningsTotal = sumEarnings(form);
     if (earningsTotal > 0 && earningsTotal !== form.grossAmount) {
@@ -259,24 +259,29 @@ function selectedYear(value: string | null) {
   return value && /^\d{4}$/.test(value) && Number(value) >= 1 && Number(value) <= 9998 ? value : String(currentYear);
 }
 
-function EarningBreakdownDetails({ values }: { values: EarningValues & { grossAmount: number } }) {
-  const total = sumEarnings(values);
-  if (total === 0) {
+function EarningBreakdownDetails({ values }: { values: EarningValues & { grossAmount: number; kind: SalaryRecordKind } }) {
+  const isBonus = values.kind === "bonus";
+  const total = isBonus ? values.grossAmount : sumEarnings(values);
+  if (!isBonus && total === 0) {
     return <span className="text-ink-3">—</span>;
   }
+  const rows = isBonus
+    ? [{ key: "bonus", label: "賞与", value: values.grossAmount }]
+    : earningMoneyFields.map(({ key, label }) => ({ key, label, value: values[key] }));
+  const taxableGrossAmount = isBonus ? values.grossAmount : values.grossAmount - values.commutingAllowance;
   return (
     <details className="min-w-48 text-xs">
       <summary className="cursor-pointer whitespace-nowrap text-ink-2">支給内訳 {formatCurrency(total, "JPY")}</summary>
       <dl className="mt-2 grid min-w-56 gap-1 rounded-lg border border-line bg-surface-2 p-3">
-        {earningMoneyFields.map(({ key, label }) => (
+        {rows.map(({ key, label, value }) => (
           <div key={key} className="flex justify-between gap-3">
             <dt className="text-ink-3">{label}</dt>
-            <dd className="font-data whitespace-nowrap">{formatCurrency(values[key], "JPY")}</dd>
+            <dd className="font-data whitespace-nowrap">{formatCurrency(value, "JPY")}</dd>
           </div>
         ))}
         <div className="mt-1 flex justify-between gap-3 border-t border-line pt-1">
           <dt className="text-ink-3">課税対象額面</dt>
-          <dd className="font-data whitespace-nowrap">{formatCurrency(values.grossAmount - values.commutingAllowance, "JPY")}</dd>
+          <dd className="font-data whitespace-nowrap">{formatCurrency(taxableGrossAmount, "JPY")}</dd>
         </div>
       </dl>
     </details>
@@ -556,6 +561,13 @@ function SalaryFormEditor({ initial, record, onDone }: { initial: SalaryDraft; r
   const session = useEditSession({ identity, initial, validate: validateSalary });
   const validation = useFieldValidation(session.draft, validateSalary);
   const update = <K extends keyof SalaryDraft>(key: K, value: SalaryDraft[K]) => session.setDraft((draft) => ({ ...draft, [key]: value }));
+  const updateKind = (kind: SalaryRecordKind) => session.setDraft((draft) => {
+    const next = { ...draft, kind };
+    if (kind === "bonus") {
+      for (const key of earningKeys) next[key] = "0";
+    }
+    return next;
+  });
   const parsed = fromDraft(session.draft);
   const derived = deriveFromForm(parsed);
   const originalDerived = deriveFromForm(original);
@@ -603,15 +615,26 @@ function SalaryFormEditor({ initial, record, onDone }: { initial: SalaryDraft; r
           <FormField label="支給日" htmlFor="paidOn" required error={validation.visibleErrors.paidOn ?? session.errors.paidOn}>
             <Input id="paidOn" type="date" value={session.draft.paidOn} onChange={(event) => update("paidOn", event.target.value)} onBlur={() => validation.touch("paidOn")} />
           </FormField>
-          <FormField label="種別" htmlFor="kind"><Select id="kind" value={session.draft.kind} onChange={(event) => update("kind", event.target.value as SalaryRecordKind)}><option value="salary">月給</option><option value="bonus">賞与</option></Select></FormField>
+          <FormField label="種別" htmlFor="kind"><Select id="kind" value={session.draft.kind} onChange={(event) => updateKind(event.target.value as SalaryRecordKind)}><option value="salary">月給</option><option value="bonus">賞与</option></Select></FormField>
           <FormField label="名称" htmlFor="name" error={validation.visibleErrors.name ?? session.errors.name}>
             <Input id="name" value={session.draft.name} onChange={(event) => update("name", event.target.value)} onBlur={() => validation.touch("name")} />
           </FormField>
         </div>
         {renderMoney(grossMoneyField)}
-        <Disclosure summary="支給内訳" open={earningsOpen} onOpenChange={setEarningsOpen}>
-          <div className="grid gap-4 sm:grid-cols-2">{earningMoneyFields.map(renderMoney)}</div>
-        </Disclosure>
+        {session.draft.kind === "bonus" ? (
+          <div className="grid gap-3 border-t border-line pt-4">
+            <h3 className="text-sm font-medium text-ink-2">支給内訳</h3>
+            <div className="flex justify-between gap-3 rounded-lg border border-line bg-surface-2 p-3 text-sm">
+              <span className="text-ink-3">賞与</span>
+              <strong className="font-data">{formatCurrency(parsed.grossAmount, "JPY")}</strong>
+            </div>
+            <p className="text-xs text-ink-3">賞与では額面そのものを支給項目として扱います。</p>
+          </div>
+        ) : (
+          <Disclosure summary="支給内訳" open={earningsOpen} onOpenChange={setEarningsOpen}>
+            <div className="grid gap-4 sm:grid-cols-2">{earningMoneyFields.map(renderMoney)}</div>
+          </Disclosure>
+        )}
         <div className="grid gap-4 border-t border-line pt-4">
           <h3 className="text-sm font-medium text-ink-2">控除内訳</h3>
           <div className="grid gap-4 sm:grid-cols-2">{deductionMoneyFields.slice(0, 7).map(renderMoney)}</div>

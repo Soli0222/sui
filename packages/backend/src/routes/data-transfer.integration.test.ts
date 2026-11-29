@@ -376,6 +376,20 @@ describe("data transfer routes", () => {
     });
   });
 
+  it("rejects an import with an earnings breakdown on a bonus record", async () => {
+    await seedBackupDataset();
+    const backup = await exportData();
+    const data = structuredClone(backup.data);
+    const bonus = data.salaryRecords.find((record) => record.name === "Summer Bonus");
+    expect(bonus).toBeDefined();
+    if (!bonus) throw new Error("bonus fixture missing");
+    bonus.baseSalary = bonus.grossAmount;
+
+    const response = await client.post("/api/import", { formatVersion: 1, mode: "replace", data });
+
+    expect(response.status).toBe(400);
+  });
+
   it("imports an older backup without an assumptions array as one unrestricted period", async () => {
     await seedBackupDataset();
     const backup = await exportData();
