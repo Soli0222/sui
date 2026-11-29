@@ -77,6 +77,25 @@ describe("furusato simulation routes", () => {
     });
   });
 
+  it("excludes commuting allowance from salary income while keeping social insurance actuals", async () => {
+    await createSalaryRecord(testPrisma, {
+      paidOn: new Date("2026-01-15T00:00:00.000Z"),
+      grossAmount: 300_000,
+      baseSalary: 290_000,
+      commutingAllowance: 10_000,
+      healthInsurance: 45_000,
+    });
+
+    const response = await client.get("/api/furusato/simulation?year=2026");
+    const body = await parseJson<FurusatoSimulationResponse>(response);
+
+    expect(response.status).toBe(200);
+    expect(body.projection.salaryActualGross).toBe(290_000);
+    expect(body.projection.extrapolatedGross).toBe(3_190_000);
+    expect(body.projection.expectedGrossIncome).toBe(3_480_000);
+    expect(body.projection.socialInsurance).toBe(540_000);
+  });
+
   it("creates and updates one input row per year", async () => {
     const initial = {
       year: 2026,

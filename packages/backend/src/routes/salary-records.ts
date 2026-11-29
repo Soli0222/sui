@@ -17,8 +17,37 @@ function parseYearQuery(value: string): number | null {
   return year;
 }
 
+const earningKeys = [
+  "baseSalary",
+  "fixedOvertimeAllowance",
+  "overtimeAllowance",
+  "commutingAllowance",
+  "employeeStockIncentivePaid",
+  "holidayWorkAllowance",
+  "onCallAllowance",
+  "remoteWorkAllowance",
+  "selectBenefitPayment",
+  "otherEarnings",
+] as const;
+
+type EarningKey = typeof earningKeys[number];
+type EarningBreakdown = Record<EarningKey, number>;
+
+function sumEarnings(record: EarningBreakdown): number {
+  return earningKeys.reduce((sum, key) => sum + record[key], 0);
+}
+
+function validateEarningBreakdown(record: EarningBreakdown & { grossAmount: number }): string | null {
+  const earningTotal = sumEarnings(record);
+  if (earningTotal > 0 && earningTotal !== record.grossAmount) {
+    return "Earnings breakdown total must equal grossAmount";
+  }
+  return null;
+}
+
 function calculateDerivedFields(record: {
   grossAmount: number;
+  commutingAllowance: number;
   healthInsurance: number;
   pensionInsurance: number;
   employmentInsurance: number;
@@ -46,7 +75,8 @@ function calculateDerivedFields(record: {
     record.dcMatchingContribution +
     record.otherDeductions;
   const netAmount = record.grossAmount - deductionTotal;
-  return { socialInsuranceTotal, deductionTotal, netAmount };
+  const taxableGrossAmount = record.grossAmount - record.commutingAllowance;
+  return { socialInsuranceTotal, taxableGrossAmount, deductionTotal, netAmount };
 }
 
 function serializeSalaryRecord(record: DbSalaryRecord) {
@@ -58,6 +88,16 @@ function serializeSalaryRecord(record: DbSalaryRecord) {
     kind: record.kind,
     name: record.name,
     grossAmount: record.grossAmount,
+    baseSalary: record.baseSalary,
+    fixedOvertimeAllowance: record.fixedOvertimeAllowance,
+    overtimeAllowance: record.overtimeAllowance,
+    commutingAllowance: record.commutingAllowance,
+    employeeStockIncentivePaid: record.employeeStockIncentivePaid,
+    holidayWorkAllowance: record.holidayWorkAllowance,
+    onCallAllowance: record.onCallAllowance,
+    remoteWorkAllowance: record.remoteWorkAllowance,
+    selectBenefitPayment: record.selectBenefitPayment,
+    otherEarnings: record.otherEarnings,
     healthInsurance: record.healthInsurance,
     pensionInsurance: record.pensionInsurance,
     employmentInsurance: record.employmentInsurance,
@@ -81,6 +121,16 @@ function buildCreateData(body: z.infer<typeof createPayloadSchema>) {
     kind: body.kind,
     name: body.name,
     grossAmount: body.grossAmount,
+    baseSalary: body.baseSalary,
+    fixedOvertimeAllowance: body.fixedOvertimeAllowance,
+    overtimeAllowance: body.overtimeAllowance,
+    commutingAllowance: body.commutingAllowance,
+    employeeStockIncentivePaid: body.employeeStockIncentivePaid,
+    holidayWorkAllowance: body.holidayWorkAllowance,
+    onCallAllowance: body.onCallAllowance,
+    remoteWorkAllowance: body.remoteWorkAllowance,
+    selectBenefitPayment: body.selectBenefitPayment,
+    otherEarnings: body.otherEarnings,
     healthInsurance: body.healthInsurance,
     pensionInsurance: body.pensionInsurance,
     employmentInsurance: body.employmentInsurance,
@@ -109,6 +159,36 @@ function buildUpdateData(body: z.infer<typeof updatePayloadSchema>) {
   }
   if (body.grossAmount !== undefined) {
     data.grossAmount = body.grossAmount;
+  }
+  if (body.baseSalary !== undefined) {
+    data.baseSalary = body.baseSalary;
+  }
+  if (body.fixedOvertimeAllowance !== undefined) {
+    data.fixedOvertimeAllowance = body.fixedOvertimeAllowance;
+  }
+  if (body.overtimeAllowance !== undefined) {
+    data.overtimeAllowance = body.overtimeAllowance;
+  }
+  if (body.commutingAllowance !== undefined) {
+    data.commutingAllowance = body.commutingAllowance;
+  }
+  if (body.employeeStockIncentivePaid !== undefined) {
+    data.employeeStockIncentivePaid = body.employeeStockIncentivePaid;
+  }
+  if (body.holidayWorkAllowance !== undefined) {
+    data.holidayWorkAllowance = body.holidayWorkAllowance;
+  }
+  if (body.onCallAllowance !== undefined) {
+    data.onCallAllowance = body.onCallAllowance;
+  }
+  if (body.remoteWorkAllowance !== undefined) {
+    data.remoteWorkAllowance = body.remoteWorkAllowance;
+  }
+  if (body.selectBenefitPayment !== undefined) {
+    data.selectBenefitPayment = body.selectBenefitPayment;
+  }
+  if (body.otherEarnings !== undefined) {
+    data.otherEarnings = body.otherEarnings;
   }
   if (body.healthInsurance !== undefined) {
     data.healthInsurance = body.healthInsurance;
@@ -195,6 +275,10 @@ export const salaryRecordsRoutes = new Hono()
   .post("/", async (c) => {
     try {
       const body = createPayloadSchema.parse(await c.req.json());
+      const breakdownError = validateEarningBreakdown(body);
+      if (breakdownError) {
+        return badRequest(c, breakdownError);
+      }
       const record = await prisma.salaryRecord.create({
         data: buildCreateData(body),
       });
@@ -214,9 +298,19 @@ export const salaryRecordsRoutes = new Hono()
         return notFound(c, "Salary record not found");
       }
 
+      const data = buildUpdateData(body);
+      const merged = {
+        grossAmount: data.grossAmount ?? existing.grossAmount,
+        ...Object.fromEntries(earningKeys.map((key) => [key, data[key] ?? existing[key]])),
+      } as EarningBreakdown & { grossAmount: number };
+      const breakdownError = validateEarningBreakdown(merged);
+      if (breakdownError) {
+        return badRequest(c, breakdownError);
+      }
+
       const record = await prisma.salaryRecord.update({
         where: { id: existing.id },
-        data: buildUpdateData(body),
+        data,
       });
       return c.json(serializeSalaryRecord(record));
     } catch (error) {

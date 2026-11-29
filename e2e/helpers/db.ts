@@ -73,6 +73,16 @@ type DbCommand =
       kind?: "salary" | "bonus";
       name?: string | null;
       grossAmount?: number;
+      baseSalary?: number;
+      fixedOvertimeAllowance?: number;
+      overtimeAllowance?: number;
+      commutingAllowance?: number;
+      employeeStockIncentivePaid?: number;
+      holidayWorkAllowance?: number;
+      onCallAllowance?: number;
+      remoteWorkAllowance?: number;
+      selectBenefitPayment?: number;
+      otherEarnings?: number;
       healthInsurance?: number;
       pensionInsurance?: number;
       employmentInsurance?: number;
@@ -441,6 +451,16 @@ export async function seedSalary(overrides: {
   kind?: "salary" | "bonus";
   name?: string | null;
   grossAmount?: number;
+  baseSalary?: number;
+  fixedOvertimeAllowance?: number;
+  overtimeAllowance?: number;
+  commutingAllowance?: number;
+  employeeStockIncentivePaid?: number;
+  holidayWorkAllowance?: number;
+  onCallAllowance?: number;
+  remoteWorkAllowance?: number;
+  selectBenefitPayment?: number;
+  otherEarnings?: number;
   healthInsurance?: number;
   pensionInsurance?: number;
   employmentInsurance?: number;
@@ -460,6 +480,16 @@ export async function seedSalary(overrides: {
       kind: overrides.kind,
       name: overrides.name ?? null,
       grossAmount: overrides.grossAmount,
+      baseSalary: overrides.baseSalary,
+      fixedOvertimeAllowance: overrides.fixedOvertimeAllowance,
+      overtimeAllowance: overrides.overtimeAllowance,
+      commutingAllowance: overrides.commutingAllowance,
+      employeeStockIncentivePaid: overrides.employeeStockIncentivePaid,
+      holidayWorkAllowance: overrides.holidayWorkAllowance,
+      onCallAllowance: overrides.onCallAllowance,
+      remoteWorkAllowance: overrides.remoteWorkAllowance,
+      selectBenefitPayment: overrides.selectBenefitPayment,
+      otherEarnings: overrides.otherEarnings,
       healthInsurance: overrides.healthInsurance,
       pensionInsurance: overrides.pensionInsurance,
       employmentInsurance: overrides.employmentInsurance,

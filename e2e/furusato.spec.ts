@@ -98,6 +98,8 @@ test("calculates and updates the furusato simulation from salary and donations",
     paidOn: new Date(`${scenarioYear}-01-15T00:00:00.000Z`),
     kind: "salary",
     grossAmount: 300_000,
+    baseSalary: 290_000,
+    commutingAllowance: 10_000,
     healthInsurance: 45_000,
   });
   await seedDonation({
@@ -111,16 +113,21 @@ test("calculates and updates the furusato simulation from salary and donations",
 
   const simulation = page.locator("section[aria-labelledby='furusato-simulation-title']");
 
-  await simulation.getByText(formatCurrency(36_631)).waitFor();
+  await simulation.getByText(formatCurrency(34_652)).waitFor();
 
   await expect(simulation.getByText(`${scenarioYear}年の上限額目安`).locator("..")).toContainText(
-    formatCurrency(36_631),
+    formatCurrency(34_652),
   );
   await expect(simulation.getByText("寄付済み").locator("..")).toContainText(formatCurrency(30_000));
   await expect(simulation.getByText("残り寄付可能額").locator("..")).toContainText(
-    formatCurrency(6_631),
+    formatCurrency(4_652),
   );
   await expect(simulation.getByText(warningText)).toBeVisible();
+
+  await page.getByText("見込みと控除の内訳").click();
+  await expect(page.getByText("給与・賞与の実績").locator("..")).toContainText(formatCurrency(290_000));
+  await expect(page.getByText("給与収入見込み").locator("..")).toContainText(formatCurrency(3_480_000));
+  await expect(page.getByText("社会保険料見込み").locator("..")).toContainText(formatCurrency(540_000));
 
   await simulation.getByText("見込み条件").click();
   await simulation.getByLabel("未支給賞与の見込み額面").fill("600000");
@@ -128,13 +135,13 @@ test("calculates and updates the furusato simulation from salary and donations",
   await simulation.getByLabel("その他の所得控除").fill("50000");
   await simulation.getByRole("button", { name: "条件を保存して再計算" }).click();
 
-  await simulation.getByText(formatCurrency(46_996)).waitFor();
+  await simulation.getByText(formatCurrency(44_640)).waitFor();
 
   await expect(simulation.getByText(`${scenarioYear}年の上限額目安`).locator("..")).toContainText(
-    formatCurrency(46_996),
+    formatCurrency(44_640),
   );
   await expect(simulation.getByText("残り寄付可能額").locator("..")).toContainText(
-    formatCurrency(16_996),
+    formatCurrency(14_640),
   );
 });
 

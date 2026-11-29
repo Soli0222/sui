@@ -16,6 +16,7 @@ function buildInput(overrides: Partial<FurusatoCoreInput> = {}): FurusatoCoreInp
         paidOn: new Date("2026-01-15T00:00:00.000Z"),
         kind: "salary",
         grossAmount: 300_000,
+        commutingAllowance: 0,
         healthInsurance: 45_000,
         pensionInsurance: 0,
         employmentInsurance: 0,
@@ -201,6 +202,7 @@ describe("calculateFurusatoSimulation", () => {
             paidOn: new Date("2026-12-15T00:00:00.000Z"),
             kind: "salary",
             grossAmount: 300_000,
+            commutingAllowance: 0,
             healthInsurance: 45_000,
             pensionInsurance: 0,
             employmentInsurance: 0,
@@ -212,6 +214,31 @@ describe("calculateFurusatoSimulation", () => {
     expect(result.projection.socialInsurance).toBe(48_000);
   });
 
+  it("excludes the commuting allowance from taxable gross without reducing actual social insurance", () => {
+    const result = calculateFurusatoSimulation(
+      buildInput({
+        salaryRecords: [
+          {
+            paidOn: new Date("2026-01-15T00:00:00.000Z"),
+            kind: "salary",
+            grossAmount: 300_000,
+            commutingAllowance: 10_000,
+            healthInsurance: 45_000,
+            pensionInsurance: 0,
+            employmentInsurance: 0,
+            childcareSupportLevy: 0,
+          },
+        ],
+        input: { expectedBonusGross: 100_000, otherIncome: 0, otherDeductions: 0 },
+      }),
+    );
+
+    expect(result.projection.salaryActualGross).toBe(290_000);
+    expect(result.projection.extrapolatedGross).toBe(3_190_000);
+    expect(result.projection.expectedGrossIncome).toBe(3_580_000);
+    expect(result.projection.socialInsurance).toBe(555_517);
+  });
+
   it("does not extrapolate from a bonus-only year", () => {
     const result = calculateFurusatoSimulation(
       buildInput({
@@ -220,6 +247,7 @@ describe("calculateFurusatoSimulation", () => {
             paidOn: new Date("2026-06-15T00:00:00.000Z"),
             kind: "bonus",
             grossAmount: 1_000_000,
+            commutingAllowance: 0,
             healthInsurance: 100_000,
             pensionInsurance: 0,
             employmentInsurance: 0,
@@ -252,6 +280,7 @@ describe("calculateFurusatoSimulation", () => {
             paidOn: new Date("2026-12-15T00:00:00.000Z"),
             kind: "salary",
             grossAmount: 300_000,
+            commutingAllowance: 0,
             healthInsurance: 45_000,
             pensionInsurance: 0,
             employmentInsurance: 0,
@@ -273,6 +302,7 @@ describe("calculateFurusatoSimulation", () => {
             paidOn: new Date("2026-06-25T00:00:00.000Z"),
             kind: "salary",
             grossAmount: 200_000,
+            commutingAllowance: 0,
             healthInsurance: 20_000,
             pensionInsurance: 0,
             employmentInsurance: 0,
@@ -282,6 +312,7 @@ describe("calculateFurusatoSimulation", () => {
             paidOn: new Date("2026-01-25T00:00:00.000Z"),
             kind: "salary",
             grossAmount: 100_000,
+            commutingAllowance: 0,
             healthInsurance: 10_000,
             pensionInsurance: 0,
             employmentInsurance: 0,

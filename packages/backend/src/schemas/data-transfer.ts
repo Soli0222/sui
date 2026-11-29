@@ -20,6 +20,18 @@ const recurringItemTypeSchema = z.enum(["income", "expense", "transfer"]);
 const transactionTypeSchema = z.enum(["income", "expense", "transfer", "adjustment"]);
 const loanPaymentMethodSchema = z.enum(["account_withdrawal", "credit_card"]);
 const salaryRecordKindSchema = z.enum(["salary", "bonus"]);
+const salaryEarningKeys = [
+  "baseSalary",
+  "fixedOvertimeAllowance",
+  "overtimeAllowance",
+  "commutingAllowance",
+  "employeeStockIncentivePaid",
+  "holidayWorkAllowance",
+  "onCallAllowance",
+  "remoteWorkAllowance",
+  "selectBenefitPayment",
+  "otherEarnings",
+] as const;
 const recurrenceSchema = z.enum(["monthly", "weekly"]).optional().default("monthly");
 
 const accountSchema = z.object({
@@ -210,6 +222,16 @@ const salaryRecordSchema = z.object({
   kind: salaryRecordKindSchema,
   name: z.string().max(100).nullable(),
   grossAmount: nonNegativeInt32Schema(),
+  baseSalary: nonNegativeInt32Schema().default(0),
+  fixedOvertimeAllowance: nonNegativeInt32Schema().default(0),
+  overtimeAllowance: nonNegativeInt32Schema().default(0),
+  commutingAllowance: nonNegativeInt32Schema().default(0),
+  employeeStockIncentivePaid: nonNegativeInt32Schema().default(0),
+  holidayWorkAllowance: nonNegativeInt32Schema().default(0),
+  onCallAllowance: nonNegativeInt32Schema().default(0),
+  remoteWorkAllowance: nonNegativeInt32Schema().default(0),
+  selectBenefitPayment: nonNegativeInt32Schema().default(0),
+  otherEarnings: nonNegativeInt32Schema().default(0),
   healthInsurance: int32Schema(),
   pensionInsurance: int32Schema(),
   employmentInsurance: int32Schema(),
@@ -353,6 +375,17 @@ export const exportDataSchema = z.object({
         });
       }
     });
+  });
+
+  data.salaryRecords.forEach((record, recordIndex) => {
+    const earningTotal = salaryEarningKeys.reduce((sum, key) => sum + record[key], 0);
+    if (earningTotal > 0 && earningTotal !== record.grossAmount) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Earnings breakdown total must equal grossAmount",
+        path: ["salaryRecords", recordIndex, "otherEarnings"],
+      });
+    }
   });
 
   data.subscriptions.forEach((subscription, subscriptionIndex) => {

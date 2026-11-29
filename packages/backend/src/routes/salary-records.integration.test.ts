@@ -123,6 +123,16 @@ describe("salary records routes", () => {
       kind: "salary",
       name: "May",
       grossAmount: 350000,
+      baseSalary: 250000,
+      fixedOvertimeAllowance: 20000,
+      overtimeAllowance: 10000,
+      commutingAllowance: 10000,
+      employeeStockIncentivePaid: 5000,
+      holidayWorkAllowance: 15000,
+      onCallAllowance: 5000,
+      remoteWorkAllowance: 10000,
+      selectBenefitPayment: 15000,
+      otherEarnings: 10000,
       healthInsurance: 15000,
       pensionInsurance: 25000,
       employmentInsurance: 1000,
@@ -140,6 +150,17 @@ describe("salary records routes", () => {
     expect(created.paidOn).toBe("2026-05-10");
     expect(created.kind).toBe("salary");
     expect(created.socialInsuranceTotal).toBe(43000);
+    expect(created.taxableGrossAmount).toBe(340000);
+    expect(created.baseSalary).toBe(250000);
+    expect(created.fixedOvertimeAllowance).toBe(20000);
+    expect(created.overtimeAllowance).toBe(10000);
+    expect(created.commutingAllowance).toBe(10000);
+    expect(created.employeeStockIncentivePaid).toBe(5000);
+    expect(created.holidayWorkAllowance).toBe(15000);
+    expect(created.onCallAllowance).toBe(5000);
+    expect(created.remoteWorkAllowance).toBe(10000);
+    expect(created.selectBenefitPayment).toBe(15000);
+    expect(created.otherEarnings).toBe(10000);
     expect(created.deductionTotal).toBe(97500);
     expect(created.netAmount).toBe(252500);
 
@@ -148,11 +169,49 @@ describe("salary records routes", () => {
     });
     expect(saved.paidOn.toISOString().slice(0, 10)).toBe("2026-05-10");
     expect(saved.grossAmount).toBe(350000);
+    expect(saved.baseSalary).toBe(250000);
+    expect(saved.commutingAllowance).toBe(10000);
+    expect(saved.employeeStockIncentivePaid).toBe(5000);
+    expect(saved.otherEarnings).toBe(10000);
     expect(saved.healthInsurance).toBe(15000);
     expect(saved.childcareSupportLevy).toBe(2000);
     expect(saved.employeeStockContribution).toBe(10000);
     expect(saved.employeeStockIncentive).toBe(500);
     expect(saved.dcMatchingContribution).toBe(7000);
+  });
+
+  it("rejects an earnings breakdown whose total differs from gross amount", async () => {
+    const response = await client.post("/api/salary-records", {
+      paidOn: "2026-05-01",
+      grossAmount: 100000,
+      baseSalary: 90000,
+    });
+
+    expect(response.status).toBe(400);
+    expect(await parseJson(response)).toEqual({ error: "Earnings breakdown total must equal grossAmount" });
+  });
+
+  it("updates earnings breakdown fields and validates the merged total", async () => {
+    const record = await createSalaryRecord(testPrisma, {
+      paidOn: new Date("2026-04-15T00:00:00.000Z"),
+      grossAmount: 100000,
+      baseSalary: 100000,
+    });
+
+    const response = await client.patch(`/api/salary-records/${record.id}`, {
+      baseSalary: 90000,
+      commutingAllowance: 10000,
+    });
+    const updated = await parseJson<SalaryRecord>(response);
+    expect(response.status).toBe(200);
+    expect(updated.baseSalary).toBe(90000);
+    expect(updated.commutingAllowance).toBe(10000);
+    expect(updated.taxableGrossAmount).toBe(90000);
+
+    const mismatched = await client.patch(`/api/salary-records/${record.id}`, {
+      grossAmount: 90000,
+    });
+    expect(mismatched.status).toBe(400);
   });
 
   it("allows negative net amount and omits deduction fields", async () => {
