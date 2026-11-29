@@ -117,6 +117,16 @@ export interface SalaryRecord {
   kind: SalaryRecordKind;
   name: string | null;
   grossAmount: number;
+  baseSalary: number;
+  fixedOvertimeAllowance: number;
+  overtimeAllowance: number;
+  commutingAllowance: number;
+  employeeStockIncentivePaid: number;
+  holidayWorkAllowance: number;
+  onCallAllowance: number;
+  remoteWorkAllowance: number;
+  selectBenefitPayment: number;
+  otherEarnings: number;
   healthInsurance: number;
   pensionInsurance: number;
   employmentInsurance: number;
@@ -129,6 +139,7 @@ export interface SalaryRecord {
   dcMatchingContribution: number;
   otherDeductions: number;
   socialInsuranceTotal: number;
+  taxableGrossAmount: number;
   deductionTotal: number;
   netAmount: number;
   deletedAt: string | null;

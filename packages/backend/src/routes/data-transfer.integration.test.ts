@@ -129,6 +129,9 @@ async function seedBackupDataset() {
     kind: "salary",
     name: "January Salary",
     grossAmount: 400000,
+    baseSalary: 370000,
+    commutingAllowance: 10000,
+    otherEarnings: 20000,
     healthInsurance: 20000,
     pensionInsurance: 30000,
     employmentInsurance: 2000,
@@ -308,6 +311,11 @@ describe("data transfer routes", () => {
       { amount: 120000, startMonth: "2026-08", endMonth: "2026-12" },
       { amount: 100000, startMonth: "2027-01", endMonth: null },
     ]);
+    expect(firstExport.data.salaryRecords.find((record) => record.name === "January Salary")).toMatchObject({
+      baseSalary: 370000,
+      commutingAllowance: 10000,
+      otherEarnings: 20000,
+    });
 
     await createAccount(testPrisma, {
       name: "Should be removed",
@@ -346,6 +354,26 @@ describe("data transfer routes", () => {
 
     const secondExport = await exportData();
     expect(secondExport).toEqual(firstExport);
+  });
+
+  it("imports an older backup without salary earnings breakdown fields", async () => {
+    await seedBackupDataset();
+    const backup = await exportData();
+    const earningKeys = new Set([
+      "baseSalary", "fixedOvertimeAllowance", "overtimeAllowance", "commutingAllowance", "employeeStockIncentivePaid",
+      "holidayWorkAllowance", "onCallAllowance", "remoteWorkAllowance", "selectBenefitPayment", "otherEarnings",
+    ]);
+    const oldSalaryRecords = backup.data.salaryRecords.map((record) => Object.fromEntries(
+      Object.entries(record).filter(([key]) => !earningKeys.has(key)),
+    ));
+    const response = await client.post("/api/import", { formatVersion: 1, mode: "replace", data: { ...backup.data, salaryRecords: oldSalaryRecords } });
+    expect(response.status).toBe(200);
+    const imported = await exportData();
+    expect(imported.data.salaryRecords.find((record) => record.name === "January Salary")).toMatchObject({
+      baseSalary: 0,
+      commutingAllowance: 0,
+      otherEarnings: 0,
+    });
   });
 
   it("imports an older backup without an assumptions array as one unrestricted period", async () => {

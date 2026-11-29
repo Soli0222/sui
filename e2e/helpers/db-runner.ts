@@ -65,6 +65,16 @@ type DbCommand =
       kind?: "salary" | "bonus";
       name?: string | null;
       grossAmount?: number;
+      baseSalary?: number;
+      fixedOvertimeAllowance?: number;
+      overtimeAllowance?: number;
+      commutingAllowance?: number;
+      employeeStockIncentivePaid?: number;
+      holidayWorkAllowance?: number;
+      onCallAllowance?: number;
+      remoteWorkAllowance?: number;
+      selectBenefitPayment?: number;
+      otherEarnings?: number;
       healthInsurance?: number;
       pensionInsurance?: number;
       employmentInsurance?: number;
@@ -245,6 +255,16 @@ async function run(command: DbCommand) {
         kind: command.payload.kind ?? "salary",
         name: command.payload.name ?? null,
         grossAmount: command.payload.grossAmount ?? 0,
+        baseSalary: command.payload.baseSalary ?? 0,
+        fixedOvertimeAllowance: command.payload.fixedOvertimeAllowance ?? 0,
+        overtimeAllowance: command.payload.overtimeAllowance ?? 0,
+        commutingAllowance: command.payload.commutingAllowance ?? 0,
+        employeeStockIncentivePaid: command.payload.employeeStockIncentivePaid ?? 0,
+        holidayWorkAllowance: command.payload.holidayWorkAllowance ?? 0,
+        onCallAllowance: command.payload.onCallAllowance ?? 0,
+        remoteWorkAllowance: command.payload.remoteWorkAllowance ?? 0,
+        selectBenefitPayment: command.payload.selectBenefitPayment ?? 0,
+        otherEarnings: command.payload.otherEarnings ?? 0,
         healthInsurance: command.payload.healthInsurance ?? 0,
         pensionInsurance: command.payload.pensionInsurance ?? 0,
         employmentInsurance: command.payload.employmentInsurance ?? 0,

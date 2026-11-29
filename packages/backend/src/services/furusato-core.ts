@@ -12,6 +12,7 @@ export interface FurusatoCoreSalaryRecord {
   paidOn: Date;
   kind: "salary" | "bonus";
   grossAmount: number;
+  commutingAllowance: number;
   healthInsurance: number;
   pensionInsurance: number;
   employmentInsurance: number;
@@ -76,6 +77,10 @@ function getMonth(date: Date): number {
   return date.getUTCMonth() + 1;
 }
 
+function getTaxableGrossAmount(record: FurusatoCoreSalaryRecord): number {
+  return record.grossAmount - record.commutingAllowance;
+}
+
 function getSocialInsuranceTotal(record: FurusatoCoreSalaryRecord): number {
   return (
     record.healthInsurance +
@@ -101,7 +106,7 @@ export function calculateFurusatoSimulation({
   donations,
   input,
 }: FurusatoCoreInput): FurusatoSimulation {
-  const actualGross = salaryRecords.reduce((sum, record) => sum + record.grossAmount, 0);
+  const actualGross = salaryRecords.reduce((sum, record) => sum + getTaxableGrossAmount(record), 0);
   const actualSocialInsurance = salaryRecords.reduce(
     (sum, record) => sum + getSocialInsuranceTotal(record),
     0,
@@ -109,15 +114,15 @@ export function calculateFurusatoSimulation({
   const latestSalary = getLatestSalaryRecord(salaryRecords);
 
   const remainingMonths = latestSalary ? 12 - getMonth(latestSalary.paidOn) : 0;
-  const extrapolatedGross = latestSalary ? latestSalary.grossAmount * remainingMonths : 0;
+  const extrapolatedGross = latestSalary ? getTaxableGrossAmount(latestSalary) * remainingMonths : 0;
   const expectedGrossIncome = actualGross + extrapolatedGross + input.expectedBonusGross;
 
   const extrapolatedSocialInsurance = latestSalary
     ? getSocialInsuranceTotal(latestSalary) * remainingMonths
     : 0;
   const bonusSocialInsurance =
-    latestSalary && latestSalary.grossAmount > 0
-      ? Math.floor(input.expectedBonusGross * (getSocialInsuranceTotal(latestSalary) / latestSalary.grossAmount))
+    latestSalary && getTaxableGrossAmount(latestSalary) > 0
+      ? Math.floor(input.expectedBonusGross * (getSocialInsuranceTotal(latestSalary) / getTaxableGrossAmount(latestSalary)))
       : 0;
   const socialInsurance = actualSocialInsurance + extrapolatedSocialInsurance + bonusSocialInsurance;
 

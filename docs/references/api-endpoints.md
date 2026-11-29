@@ -3,7 +3,7 @@ type: Reference
 title: API エンドポイント一覧
 description: /api 配下のすべての HTTP エンドポイントと、主なクエリパラメータ。
 tags: [api, reference, backend]
-generated: { by: devin/devin, at: 2026-11-25T14:05:50+09:00 }
+generated: { by: devin/devin, at: 2026-11-29T21:32:06+09:00 }
 ---
 
 # 概要
@@ -47,7 +47,7 @@ MCP と OAuth metadata のパスは「認証とシステム」に併記する。
 
 | メソッド | パス | 説明 |
 |----------|------|------|
-| GET / POST | `/api/salary-records?year=YYYY` | 給与明細の一覧と作成（year 省略時は全件） |
+| GET / POST | `/api/salary-records?year=YYYY` | 給与明細の一覧と作成（year 省略時は全件）。支給内訳は `baseSalary`・`fixedOvertimeAllowance`・`overtimeAllowance`・`commutingAllowance`・`employeeStockIncentivePaid`・`holidayWorkAllowance`・`onCallAllowance`・`remoteWorkAllowance`・`selectBenefitPayment`・`otherEarnings`。10項目合計が `grossAmount` と一致しない作成・更新は 400 |
 | GET | `/api/salary-records/:id` | 論理削除されていない給与明細を個別取得。ID が不正、存在しない、または削除済みの場合は 404 |
 | PATCH / DELETE | `/api/salary-records/:id` | 給与明細の部分更新と論理削除 |
 | GET / POST | `/api/donations?year=YYYY` | ふるさと納税の寄付の一覧と作成（year 省略時は全件） |

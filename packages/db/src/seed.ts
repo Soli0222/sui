@@ -143,6 +143,16 @@ export async function createSalaryRecord(
     kind?: "salary" | "bonus";
     name?: string | null;
     grossAmount?: number;
+    baseSalary?: number;
+    fixedOvertimeAllowance?: number;
+    overtimeAllowance?: number;
+    commutingAllowance?: number;
+    employeeStockIncentivePaid?: number;
+    holidayWorkAllowance?: number;
+    onCallAllowance?: number;
+    remoteWorkAllowance?: number;
+    selectBenefitPayment?: number;
+    otherEarnings?: number;
     healthInsurance?: number;
     pensionInsurance?: number;
     employmentInsurance?: number;
@@ -163,6 +173,16 @@ export async function createSalaryRecord(
       kind: data.kind ?? "salary",
       name: data.name ?? null,
       grossAmount: data.grossAmount ?? 0,
+      baseSalary: data.baseSalary ?? 0,
+      fixedOvertimeAllowance: data.fixedOvertimeAllowance ?? 0,
+      overtimeAllowance: data.overtimeAllowance ?? 0,
+      commutingAllowance: data.commutingAllowance ?? 0,
+      employeeStockIncentivePaid: data.employeeStockIncentivePaid ?? 0,
+      holidayWorkAllowance: data.holidayWorkAllowance ?? 0,
+      onCallAllowance: data.onCallAllowance ?? 0,
+      remoteWorkAllowance: data.remoteWorkAllowance ?? 0,
+      selectBenefitPayment: data.selectBenefitPayment ?? 0,
+      otherEarnings: data.otherEarnings ?? 0,
       healthInsurance: data.healthInsurance ?? 0,
       pensionInsurance: data.pensionInsurance ?? 0,
       employmentInsurance: data.employmentInsurance ?? 0,
