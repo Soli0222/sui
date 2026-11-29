@@ -612,10 +612,13 @@ function SalaryFormEditor({ initial, record, onDone }: { initial: SalaryDraft; r
         <Disclosure summary="支給内訳" open={earningsOpen} onOpenChange={setEarningsOpen}>
           <div className="grid gap-4 sm:grid-cols-2">{earningMoneyFields.map(renderMoney)}</div>
         </Disclosure>
-        <div className="grid gap-4 sm:grid-cols-2">{deductionMoneyFields.slice(0, 7).map(renderMoney)}</div>
-        <Disclosure summary="その他の控除・拠出" open={rareOpen} onOpenChange={setRareOpen}>
-          <div className="grid gap-4 sm:grid-cols-2">{deductionMoneyFields.filter(({ key }) => rare.has(key)).map(renderMoney)}</div>
-        </Disclosure>
+        <div className="grid gap-4 border-t border-line pt-4">
+          <h3 className="text-sm font-medium text-ink-2">控除内訳</h3>
+          <div className="grid gap-4 sm:grid-cols-2">{deductionMoneyFields.slice(0, 7).map(renderMoney)}</div>
+          <Disclosure summary="その他の控除・拠出" open={rareOpen} onOpenChange={setRareOpen}>
+            <div className="grid gap-4 sm:grid-cols-2">{deductionMoneyFields.filter(({ key }) => rare.has(key)).map(renderMoney)}</div>
+          </Disclosure>
+        </div>
       </div>
       <Card className="grid content-start gap-3 self-start lg:sticky lg:top-4">
         <h3 className="font-semibold">計算結果</h3>
