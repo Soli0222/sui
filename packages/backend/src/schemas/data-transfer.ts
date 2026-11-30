@@ -379,7 +379,13 @@ export const exportDataSchema = z.object({
 
   data.salaryRecords.forEach((record, recordIndex) => {
     const earningTotal = salaryEarningKeys.reduce((sum, key) => sum + record[key], 0);
-    if (earningTotal > 0 && earningTotal !== record.grossAmount) {
+    if (record.kind === "bonus" && earningTotal > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Bonus records use grossAmount as the only earning item",
+        path: ["salaryRecords", recordIndex, "otherEarnings"],
+      });
+    } else if (earningTotal > 0 && earningTotal !== record.grossAmount) {
       ctx.addIssue({
         code: "custom",
         message: "Earnings breakdown total must equal grossAmount",
