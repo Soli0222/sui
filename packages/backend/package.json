@@ -31,7 +31,7 @@
     "@sui/db": "workspace:*",
     "@sui/shared": "workspace:*",
     "hono": "^4.13.23",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
