@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.6.0](https://github.com/Soli0222/sui/compare/2.5.0...2.6.0) (2026-12-05)
+
+
+### 新機能
+
+* **salary:** treat bonus gross as the only earning item ([#888](https://github.com/Soli0222/sui/issues/888)) ([1e2a81b](https://github.com/Soli0222/sui/commit/1e2a81b3ec18943f93a881c3dec84c813d903a8a))
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency hono to ^4.13.23 ([#891](https://github.com/Soli0222/sui/issues/891)) ([a000711](https://github.com/Soli0222/sui/commit/a000711b3f93bd5c4eb5932bdd66a448feffd8ec))
+* **deps:** update dependency jose to ^6.2.19 ([#902](https://github.com/Soli0222/sui/issues/902)) ([853b67e](https://github.com/Soli0222/sui/commit/853b67ea22112b0d3ce311bf7a6e03c42a7e9b1f))
+* **deps:** update dependency recharts to ^3.11.3 ([#893](https://github.com/Soli0222/sui/issues/893)) ([dbd53a3](https://github.com/Soli0222/sui/commit/dbd53a3c49005b1c1219e8a2064844634bd3e31a))
+* **deps:** update dependency tailwind-merge to ^3.7.3 ([#903](https://github.com/Soli0222/sui/issues/903)) ([71a067b](https://github.com/Soli0222/sui/commit/71a067bbb616096c81798c35547057c35f5ccd91))
+* **deps:** update node.js to v26.14.0 ([#896](https://github.com/Soli0222/sui/issues/896)) ([b7bd673](https://github.com/Soli0222/sui/commit/b7bd673b9ddc8b4ccf076cf58ce2ce4f3d37d09f))
+* **salary:** separate deduction inputs visually ([#886](https://github.com/Soli0222/sui/issues/886)) ([0ba88b0](https://github.com/Soli0222/sui/commit/0ba88b00df25c18f18b9b4996e96f71ee754279d))
+
 ## [2.5.0](https://github.com/Soli0222/sui/compare/2.4.1...2.5.0) (2026-11-29)
 
 
