@@ -237,7 +237,7 @@ export function createMcpRoutes(parentApp: HonoApp, options: CreateMcpRoutesOpti
       if (oauthService) {
         c.header(
           "WWW-Authenticate",
-          `Bearer resource_metadata="${oauthService.config.metadataUrl}", scope="read:sui write:sui"`,
+          `Bearer resource_metadata="${oauthService.config.metadataUrl}"`,
         );
       }
       return c.json({ error: "Unauthorized" }, 401);
@@ -290,20 +290,6 @@ export function createMcpRoutes(parentApp: HonoApp, options: CreateMcpRoutesOpti
         }
         if (error.kind === "forbidden") {
           return c.json({ error: "Forbidden" }, 403);
-        }
-        if (error.kind === "insufficient_scope") {
-          if (error.verifiedPrincipal) {
-            c.set("mcpAuth", Object.freeze({
-              kind: "oauth" as const,
-              ownerKey: oauthOwnerKey(error.verifiedPrincipal),
-              principal: error.verifiedPrincipal,
-            }));
-          }
-          c.header(
-            "WWW-Authenticate",
-            `Bearer error="insufficient_scope", resource_metadata="${oauthService.config.metadataUrl}", scope="read:sui"`,
-          );
-          return c.json({ error: "Insufficient scope" }, 403);
         }
       }
 

@@ -66,7 +66,7 @@ describe("MCP OAuth access tokens", () => {
       subject: "allowed-sub",
       clientId: "chatgpt-client",
       resource: RESOURCE,
-      scopes: ["read:sui", "write:sui"],
+      scopes: ["openid", "profile", "email"],
       readOnly: false,
     });
     expect(Object.isFrozen(principal)).toBe(true);
@@ -74,11 +74,23 @@ describe("MCP OAuth access tokens", () => {
   });
 
   it("accepts typed Bearer JWTs and keeps their owner stable across refresh", async () => {
-    const token = await provider.signAccessToken({ audience: RESOURCE, tokenProfile: "keycloak", scope: "read:sui" });
+    const token = await provider.signAccessToken({ audience: RESOURCE, tokenProfile: "keycloak", scope: "openid" });
     const principal = await service().verifyAccessToken(token);
-    expect(principal).toMatchObject({ clientId: "chatgpt-client", subject: "allowed-sub", readOnly: true });
+    expect(principal).toMatchObject({ clientId: "chatgpt-client", subject: "allowed-sub", readOnly: false });
     const refreshed = await service().verifyAccessToken(await provider.signAccessToken({ tokenProfile: "keycloak" }));
     expect(oauthOwnerKey(principal)).toBe(oauthOwnerKey(refreshed));
+  });
+
+  it("accepts access tokens with standard OIDC scopes or omitted scope", async () => {
+    const oauth = service();
+    const withOpenId = await oauth.verifyAccessToken(await provider.signAccessToken({ audience: RESOURCE, scope: "openid" }));
+    expect(withOpenId).toMatchObject({ scopes: ["openid"], readOnly: false });
+
+    const withoutScope = await oauth.verifyAccessToken(await provider.signAccessToken({
+      audience: RESOURCE,
+      claims: { scope: undefined },
+    }));
+    expect(withoutScope).toMatchObject({ scopes: [], readOnly: false });
   });
 
   it.each([
@@ -90,7 +102,6 @@ describe("MCP OAuth access tokens", () => {
     [{ claims: { azp: ["client"] } }, "invalid_token"],
     [{ audience: "https://other.example.com/mcp" }, "invalid_token"],
     [{ subject: "other-sub" }, "forbidden"],
-    [{ scope: "openid" }, "insufficient_scope"],
   ])("rejects Keycloak ID/refresh tokens and unauthorized access tokens", async (overrides, kind) => {
     const token = await provider.signAccessToken({ tokenProfile: "keycloak", ...overrides });
     await expect(service().verifyAccessToken(token)).rejects.toMatchObject({ kind });
@@ -99,12 +110,12 @@ describe("MCP OAuth access tokens", () => {
   it("derives the same owner key across token refresh and separates principals", async () => {
     const oauth = service();
     const first = await oauth.verifyAccessToken(await provider.signAccessToken({ audience: RESOURCE, jti: "one" }));
-    const refreshed = await oauth.verifyAccessToken(await provider.signAccessToken({ audience: RESOURCE, jti: "two", scope: "read:sui" }));
+    const refreshed = await oauth.verifyAccessToken(await provider.signAccessToken({ audience: RESOURCE, jti: "two", scope: "openid" }));
     const otherClient = await oauth.verifyAccessToken(await provider.signAccessToken({ audience: RESOURCE, clientId: "other", jti: "three" }));
 
     expect(oauthOwnerKey(first)).toBe(oauthOwnerKey(refreshed));
     expect(oauthOwnerKey(first)).not.toBe(oauthOwnerKey(otherClient));
-    expect(refreshed.readOnly).toBe(true);
+    expect(refreshed.readOnly).toBe(false);
   });
 
   it.each([
@@ -122,7 +133,6 @@ describe("MCP OAuth access tokens", () => {
     [{ omit: ["exp"] }, "invalid_token", { reason: "invalid_claim", claim: "exp" }],
     [{ tokenProfile: "keycloak", claims: { azp: "" } }, "invalid_token", { reason: "invalid_claim", claim: "azp" }],
     [{ claims: { scope: ["private-value"] } }, "invalid_token", { reason: "invalid_claim", claim: "scope" }],
-    [{ scope: "write:sui unknown" }, "insufficient_scope", { reason: "insufficient_scope" }],
     [{ subject: "denied-sub" }, "forbidden", { reason: "forbidden" }],
   ] as const)("rejects invalid or unauthorized token variants with bounded diagnostics", async (overrides, kind, diagnostic) => {
     await expect(service().verifyAccessToken(await provider.signAccessToken({

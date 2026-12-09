@@ -493,7 +493,6 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
     expect(await metadata.json()).toEqual({
       resource,
       authorization_servers: [provider.issuerUrl],
-      scopes_supported: ["read:sui", "write:sui"],
       bearer_methods_supported: ["header"],
     });
 
@@ -506,7 +505,7 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
     });
     expect(unauthorized.status).toBe(401);
     expect(unauthorized.headers.get("www-authenticate")).toBe(
-      `Bearer resource_metadata="https://sui.example.com/.well-known/oauth-protected-resource/mcp", scope="read:sui write:sui"`,
+      `Bearer resource_metadata="https://sui.example.com/.well-known/oauth-protected-resource/mcp"`,
     );
   });
 
@@ -517,38 +516,18 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
 
     expect((await client.listTools()).tools.some((tool) => tool.name === "get_dashboard")).toBe(true);
     expect((await client.callTool({ name: "list_accounts", arguments: {} })).isError).not.toBe(true);
+    expect((await client.callTool({
+      name: "create_account",
+      arguments: { name: "OAuth Account", balance: 0, balanceOffset: 0, currencyCode: "JPY", exchangeRateToJpy: 1, sortOrder: 0 },
+    })).isError).not.toBe(true);
     expect((await client.readResource({ uri: "sui://dashboard" })).contents).toHaveLength(1);
     expect((await client.getPrompt({ name: "monthly-report", arguments: { month: "2026-09" } })).messages).toHaveLength(1);
 
     await closeMcpClient(client, transport);
-
-    const readOnly = createMcpClient(baseUrl, await token({ scope: "read:sui" }));
-    await readOnly.client.connect(readOnly.transport);
-    expect((await readOnly.client.callTool({ name: "list_accounts", arguments: {} })).isError).not.toBe(true);
-    const deniedWrite = await readOnly.client.callTool({
-      name: "create_account",
-      arguments: { name: "Denied", balance: 0, balanceOffset: 0, currencyCode: "JPY", exchangeRateToJpy: 1, sortOrder: 0 },
-    });
-    expect(deniedWrite.isError).toBe(true);
-    await closeMcpClient(readOnly.client, readOnly.transport);
   });
 
-  it("rejects missing read scope, denied subjects, invalid tokens, and unavailable verification", async () => {
+  it("rejects denied subjects, invalid tokens, and unavailable verification", async () => {
     await startOAuthApp();
-
-    const writeOnly = await fetch(`${baseUrl}/mcp`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${await token({ scope: "write:sui" })}`,
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
-    });
-    expect(writeOnly.status).toBe(403);
-    expect(writeOnly.headers.get("www-authenticate")).toContain('error="insufficient_scope"');
-    expect(audits.find((item) => item.path === "/mcp" && item.status === 403))
-      .toMatchObject({ authKind: "oauth", subject: "allowed-sub", oauthClientId: "chatgpt-client" });
 
     const denied = await fetch(`${baseUrl}/mcp`, {
       method: "POST",
@@ -619,7 +598,7 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
     expect(invalidApiToken.status).toBe(401);
   });
 
-  it("uses refreshed token scopes on an existing session and records OAuth audit identity", async () => {
+  it("accepts refreshed tokens on an existing session and records OAuth audit identity", async () => {
     let waiting = 0;
     let release!: () => void;
     const bothRequestsArrived = new Promise<void>((resolve) => { release = resolve; });
@@ -632,9 +611,9 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
       },
     });
 
-    const writeToken = await token({ scope: "read:sui write:sui", jti: "write-token" });
-    const readToken = await token({ scope: "read:sui", jti: "read-token" });
-    const { client, transport } = createMcpClient(baseUrl, writeToken);
+    const firstToken = await token({ scope: "openid profile email", jti: "first-token" });
+    const refreshedToken = await token({ scope: "openid", jti: "refreshed-token" });
+    const { client, transport } = createMcpClient(baseUrl, firstToken);
     await client.connect(transport);
     const sessionId = transport.sessionId;
     expect(sessionId).toBeDefined();
@@ -659,22 +638,21 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
       }),
     });
 
-    const [writeResponse, readResponse] = await Promise.all([
-      call(writeToken, 11, "OAuth write"),
-      call(readToken, 12, "OAuth read-only"),
+    const [firstResponse, refreshedResponse] = await Promise.all([
+      call(firstToken, 11, "OAuth first"),
+      call(refreshedToken, 12, "OAuth refreshed"),
     ]);
     await closeMcpClient(client, transport);
-    expect(writeResponse.status).toBe(200);
-    expect(readResponse.status).toBe(200);
-    expect(await testPrisma.account.count()).toBe(1);
-    expect(await testPrisma.account.findFirst()).toMatchObject({ name: "OAuth write" });
+    expect(firstResponse.status).toBe(200);
+    expect(refreshedResponse.status).toBe(200);
+    expect(await testPrisma.account.count()).toBe(2);
 
     const apiAudits = audits.filter((item) => item.path === "/api/accounts");
     expect(apiAudits).toHaveLength(2);
-    expect(JSON.stringify(apiAudits)).not.toContain("write-token");
-    expect(JSON.stringify(apiAudits)).not.toContain("read-token");
-    expect(JSON.stringify(apiAudits)).not.toContain(writeToken);
-    expect(JSON.stringify(apiAudits)).not.toContain(readToken);
+    expect(JSON.stringify(apiAudits)).not.toContain("first-token");
+    expect(JSON.stringify(apiAudits)).not.toContain("refreshed-token");
+    expect(JSON.stringify(apiAudits)).not.toContain(firstToken);
+    expect(JSON.stringify(apiAudits)).not.toContain(refreshedToken);
     expect(apiAudits).toContainEqual(expect.objectContaining({
       status: 201,
       authKind: "oauth",
@@ -685,15 +663,6 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
       apiTokenId: null,
       clientSource: "mcp",
     }));
-    expect(apiAudits).toContainEqual(expect.objectContaining({
-      status: 403,
-      authKind: "oauth",
-      subject: "allowed-sub",
-      issuer: provider.issuerUrl,
-      oauthClientId: "chatgpt-client",
-      clientSource: "mcp",
-    }));
-
   });
 
   it("prevents session reuse by another principal and rechecks the allowlist", async () => {
