@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { MCP_OAUTH_SCOPES, McpOAuthError, type McpOAuthService } from "../lib/mcp-oauth";
+import { McpOAuthError, type McpOAuthService } from "../lib/mcp-oauth";
 
 export function createOAuthMetadataRoutes(oauthService: McpOAuthService | null) {
   const routes = new Hono();
@@ -14,7 +14,6 @@ export function createOAuthMetadataRoutes(oauthService: McpOAuthService | null) 
       return c.json({
         resource: oauthService.config.resourceUrl,
         authorization_servers: [provider.issuer],
-        scopes_supported: MCP_OAUTH_SCOPES,
         bearer_methods_supported: ["header"],
       });
     } catch (error) {

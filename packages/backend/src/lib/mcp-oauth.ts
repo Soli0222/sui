@@ -14,8 +14,6 @@ const FETCH_TIMEOUT_MS = 5_000;
 const CLOCK_TOLERANCE_SECONDS = 5;
 const OAUTH_RATE_LIMIT_WINDOW_MS = 60_000;
 
-export const MCP_OAUTH_SCOPES = ["read:sui", "write:sui"] as const;
-
 export interface McpOAuthConfig {
   resourceUrl: string;
   metadataUrl: string;
@@ -38,7 +36,7 @@ export interface McpOAuthPrincipal {
   readonly readOnly: boolean;
 }
 
-export type McpOAuthFailureKind = "invalid_token" | "insufficient_scope" | "forbidden" | "rate_limited" | "unavailable";
+export type McpOAuthFailureKind = "invalid_token" | "forbidden" | "rate_limited" | "unavailable";
 
 export interface McpAuthFailure {
   reason: McpOAuthFailureKind | "missing_bearer" | "invalid_api_token" | "oauth_disabled"
@@ -394,11 +392,8 @@ export class McpOAuthService {
         resource: this.config.resourceUrl,
         scopes,
         expiresAt,
-        readOnly: !scopes.includes("write:sui"),
+        readOnly: false,
       });
-      if (!scopes.includes("read:sui")) {
-        throw new McpOAuthError("insufficient_scope", "OAuth access token requires read:sui", undefined, principal);
-      }
 
       return principal;
     } catch (error) {

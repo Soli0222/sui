@@ -61,7 +61,7 @@ export async function startMockMcpOAuthProvider(): Promise<MockMcpOAuthProvider>
       const now = options.issuedAtSeconds ?? Math.floor(Date.now() / 1000);
       const omit = new Set(options.omit ?? []);
       const payload: Record<string, unknown> = {
-        scope: options.scope ?? "read:sui write:sui",
+        scope: options.scope ?? "openid profile email",
       };
       if (!omit.has("sub")) payload.sub = options.subject ?? "allowed-sub";
       if (!omit.has("client_id")) payload.client_id = options.clientId ?? "chatgpt-client";

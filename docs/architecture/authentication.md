@@ -3,7 +3,7 @@ type: Architecture
 title: 認証と信頼境界
 description: OIDC セッション Cookie、API トークン、MCP OAuth access token の認証境界と Origin ガードの構成。
 tags: [auth, security, backend]
-generated: { by: codex/gpt-6, at: 2026-10-23T15:17:59Z }
+generated: { by: antigravity/gemini, at: 2026-12-09T13:47:00Z }
 ---
 
 # 概要
@@ -26,7 +26,7 @@ OAuth 対応の MCP クライアントは、外部 IdP が発行した MCP resou
 | 運び方 | Cookie `sui_session` | `Authorization: Bearer sui_tok_...` | `Authorization: Bearer <JWT>` |
 | 発行 | OIDC コールバック | UI の設定画面 | 外部 IdP |
 | 有効期限 | 作成から 90 日の絶対期限。利用時の延長は作成から 90 日を超えられない | 明示的に失効させるまで | JWT の `exp` まで |
-| 読み取り専用 | 不可 | `readOnly` で指定できる | `read:sui` のみなら読み取り専用 |
+| 読み取り専用 | 不可 | `readOnly` で指定できる | 不可（`iss`・`aud`・`sub` 一致で読み書き許可） |
 | `/api/*` | 使える | 使える | 外部からは使えない |
 | `/mcp` | 使えない | 使える | 使える |
 
@@ -40,7 +40,7 @@ RFC 9068 形式ではヘッダー `typ=at+jwt`（または `application/at+jwt`�
 Keycloak の標準形式ではヘッダー `typ=JWT`、署名済み本文 `typ=Bearer` と `azp` を要求する。
 共通の署名・issuer・audience 検証後に形式を判別する。IdP 専用の切替設定は不要で、`typ=JWT` だけのトークン、ID token、refresh token は受け付けない。
 利用者は verified email ではなく、検証済みの `iss` と `sub` が現在の `SUI_OIDC_ALLOWED_SUBJECTS` に一致するときだけ通る。
-`read:sui` が MCP への入場に必須で、`write:sui` がなければ内部 API の状態変更メソッドを拒否する。
+カスタム scope による権限分割は行わず、`iss`・`aud`・`sub` の検証を通過したアクセストークンで MCP の読み書きを許可する。
 
 セッションの延長は最後の利用から 60 秒以上経ったときだけ書き込む。
 リクエストのたびに更新すると、読み取り主体の操作でも書き込みが発生するためである。

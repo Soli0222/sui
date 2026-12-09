@@ -3,7 +3,7 @@ type: Architecture
 title: MCP エンドポイント
 description: backend に内包した /mcp の API トークン・OAuth 認証、セッション管理、内部 HTTP API 呼び出し。
 tags: [mcp, backend, integration]
-generated: { by: codex/gpt-6, at: 2026-10-23T15:17:59Z }
+generated: { by: antigravity/gemini, at: 2026-12-09T13:47:00Z }
 ---
 
 # 概要
@@ -25,7 +25,7 @@ backend が起動していれば、それだけで MCP としても使える。
 `SUI_AUTH_MODE=disabled` のときは `/mcp` も認証をバイパスする。
 
 `SUI_MCP_OAUTH_RESOURCE_URL` に公開 `/mcp` URL を設定すると、外部 IdP の access token も受け付ける。
-`GET /.well-known/oauth-protected-resource/mcp` と互換用の `GET /.well-known/oauth-protected-resource` は、同じ resource、IdP の issuer、`read:sui` / `write:sui` を公開する。
+`GET /.well-known/oauth-protected-resource/mcp` と互換用の `GET /.well-known/oauth-protected-resource` は、同じ resource と IdP の issuer を公開する。
 未認証の `/mcp` は `WWW-Authenticate` でこの metadata URL を案内する。
 設定値は audience と challenge の正本でもあり、受信した Host や forwarded header から組み立てない。
 
@@ -34,7 +34,7 @@ discovery と JWKS は遅延取得してキャッシュするため、IdP の一
 OAuth 検証と公開 metadata 取得には、認証済み owner 単位の制限より前にプロセス全体のレート・同時実行上限を適用する。discovery 失敗も 5 秒間キャッシュし、未認証リクエストによる暗号検証、待機リクエスト、IdP への再試行を制限する。
 JWT は RS256、issuer、audience、期限とアクセストークン形式の必須 claim を検証する。
 RFC 9068 と Keycloak の標準アクセストークンに対応する。型とクライアント識別の検証は [認証と信頼境界](./authentication.md) を参照する。
-`read:sui` がなければ MCP の入口で 403、`write:sui` がなければ内部 API の更新で 403 になる。
+カスタム scope は要求しない。検証済みの `iss`・`aud`・`sub` が一致するアクセストークンで読み書きを許可する。
 Cookie、ID token、別 audience の access token は通らない。
 
 # 自分自身を呼ぶクライアント
