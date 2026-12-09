@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.7.0](https://github.com/Soli0222/sui/compare/2.6.0...2.7.0) (2026-12-09)
+
+
+### 新機能
+
+* **mcp:** remove custom OAuth scopes requirement ([#913](https://github.com/Soli0222/sui/issues/913)) ([8669fc5](https://github.com/Soli0222/sui/commit/8669fc5097c8db1d558b85fb48cd2ee6038e78b6))
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency jose to ^6.3.0 ([#912](https://github.com/Soli0222/sui/issues/912)) ([e584577](https://github.com/Soli0222/sui/commit/e58457794aaac8a3899497dcc3ee52df010a576d))
+* **deps:** update dependency lucide-react to ^1.88.0 ([#895](https://github.com/Soli0222/sui/issues/895)) ([b14972e](https://github.com/Soli0222/sui/commit/b14972eefa24f980d0f755df9d3d8f3306da6505))
+* **deps:** update fontsource monorepo to ^5.3.2 ([#915](https://github.com/Soli0222/sui/issues/915)) ([096ae2b](https://github.com/Soli0222/sui/commit/096ae2bc3dc6d34cc980108b4e34482017f748da))
+* **deps:** update opentelemetry-js monorepo to v0.302.0 ([#908](https://github.com/Soli0222/sui/issues/908)) ([c499c1a](https://github.com/Soli0222/sui/commit/c499c1aa20defefd6f2cfa7b75a37ba1de14d2f8))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.2 ([#910](https://github.com/Soli0222/sui/issues/910)) ([e1736e0](https://github.com/Soli0222/sui/commit/e1736e02a2505b60b18199c9b2fdf3e394e408b9))
+
 ## [2.6.0](https://github.com/Soli0222/sui/compare/2.5.0...2.6.0) (2026-12-05)
 
 
