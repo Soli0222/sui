@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.1](https://github.com/Soli0222/sui/compare/2.7.0...2.7.1) (2026-12-11)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update node.js to v26.15.0 ([#916](https://github.com/Soli0222/sui/issues/916)) ([c955f10](https://github.com/Soli0222/sui/commit/c955f109c42ac45a89f8cacbb201fecf7b89f345))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.4 ([#920](https://github.com/Soli0222/sui/issues/920)) ([f17625c](https://github.com/Soli0222/sui/commit/f17625cc8f165243b1853c1f120e87d3a6f67750))
+
 ## [2.7.0](https://github.com/Soli0222/sui/compare/2.6.0...2.7.0) (2026-12-09)
 
 
