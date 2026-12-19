@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.7.2](https://github.com/Soli0222/sui/compare/2.7.1...2.7.2) (2026-12-19)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency @hono/node-server to ^2.1.13 ([#940](https://github.com/Soli0222/sui/issues/940)) ([2454069](https://github.com/Soli0222/sui/commit/24540698024669340b9ad1ac802d12c4c917e679))
+* **deps:** update dependency @types/node to ^26.6.12 ([#928](https://github.com/Soli0222/sui/issues/928)) ([bce5ed7](https://github.com/Soli0222/sui/commit/bce5ed7cf71af897a5ab2dc9e88c40939224e778))
+* **deps:** update dependency hono to ^4.13.26 ([#938](https://github.com/Soli0222/sui/issues/938)) ([4a51774](https://github.com/Soli0222/sui/commit/4a51774167a5e6859784877f529ec2d163ef4935))
+* **deps:** update dependency hono to ^4.13.27 ([#941](https://github.com/Soli0222/sui/issues/941)) ([403e4a9](https://github.com/Soli0222/sui/commit/403e4a9ebdd33a051f5a8420dbaa4f85eed1b7cf))
+* **deps:** update dependency jose to ^6.3.1 ([#926](https://github.com/Soli0222/sui/issues/926)) ([11eaccc](https://github.com/Soli0222/sui/commit/11eaccc7a6ab432355baa804fb781fa6f3ecc3b2))
+* **deps:** update dependency lucide-react to ^1.91.0 ([#927](https://github.com/Soli0222/sui/issues/927)) ([66a0f6b](https://github.com/Soli0222/sui/commit/66a0f6b2466d5f3eb802ba617b77358ea99a720b))
+* **deps:** update dependency lucide-react to ^1.93.0 ([#945](https://github.com/Soli0222/sui/issues/945)) ([b1215f8](https://github.com/Soli0222/sui/commit/b1215f80f54996d644e5252d0350f701c7688c95))
+* **deps:** update dependency react-router-dom to ^7.18.8 ([#948](https://github.com/Soli0222/sui/issues/948)) ([e944cb9](https://github.com/Soli0222/sui/commit/e944cb9e2c73560e567153105b76b66b27e32bbf))
+* **deps:** update node.js to v26.15.1 ([#943](https://github.com/Soli0222/sui/issues/943)) ([ae0097d](https://github.com/Soli0222/sui/commit/ae0097db849a03dd30bf61d5785867d9e7ca4936))
+
 ## [2.7.1](https://github.com/Soli0222/sui/compare/2.7.0...2.7.1) (2026-12-13)
 
 
