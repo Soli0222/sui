@@ -406,6 +406,32 @@ describe("data transfer routes", () => {
     expect(secondExport).toEqual(firstExport);
   });
 
+  it("restores transactions in batches below the PostgreSQL bind parameter limit", async () => {
+    const account = await createAccount(testPrisma, { name: "Bulk import account" });
+    const backup = await exportData();
+    const transactions = Array.from({ length: 7000 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`,
+      accountId: account.id,
+      transferToAccountId: null,
+      forecastEventId: null,
+      date: "2026-06-15T00:00:00.000Z",
+      type: "expense" as const,
+      description: `Bulk transaction ${index}`,
+      amount: 1,
+      deletedAt: null,
+      createdAt: "2026-06-15T00:00:00.000Z",
+    }));
+
+    const response = await client.post("/api/import", {
+      formatVersion: 1,
+      mode: "replace",
+      data: { ...backup.data, transactions },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await exportData()).data.transactions).toHaveLength(transactions.length);
+  });
+
   it("imports an older backup without salary earnings breakdown fields", async () => {
     await seedBackupDataset();
     const backup = await exportData();

@@ -49,7 +49,7 @@
   "packages/backend/src/services/balance-history.ts": "9c4ccf9e1f7adcc58093f206d823c0ffac7b9f2aa57120865a051d53325ef564",
   "packages/backend/src/services/billings.ts": "1874561abc1fa68c032ff05a39ac2f0714de19d11abee2d2c264f82d6355fdbf",
   "packages/backend/src/services/credit-card-assumptions.ts": "ba30c8b1f6021056bfe0ee96b01265302036c587cf9deaa12671df7085b1b8da",
-  "packages/backend/src/services/data-transfer.ts": "d96b1e00f2c1c1943e62a60fe1222999b3d9019e44529d93ecbe4a676f3e4b19",
+  "packages/backend/src/services/data-transfer.ts": "24b264ea63bca6f8f3ca258c6a281d15c423ced249ca3ee0de6af4f3d46041ca",
   "packages/backend/src/services/exchange-rates.ts": "95ff1e5558de721fc862da96db8c3e90bf38423a9abfb07ff79dc6a9c72af339",
   "packages/backend/src/services/forecast-core.ts": "7400f4789c8cfaa30743b51bf0480bf49d78ca8b77bf820fc4143c60ca7bbeb2",
   "packages/backend/src/services/forecast.ts": "f365631f41305779ec7ac7fd8c37b8f14407058bf8c3804a8bec5e0a0d3a65d0",

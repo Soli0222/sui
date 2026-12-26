@@ -21,6 +21,24 @@ function toNullableIsoString(value: Date | string | null) {
   return value === null ? null : toIsoString(value);
 }
 
+// PostgreSQL allows at most 65,535 bind parameters per statement; keep a safety margin.
+const MAX_BIND_PARAMETERS_PER_INSERT = 60000;
+
+async function insertInBatches<Row extends object>(
+  collection: { createAndCount(rows: Row[]): Promise<unknown> },
+  rows: Row[],
+) {
+  if (rows.length === 0) return;
+
+  const inputColumnCount = Math.max(...rows.map(row => Object.keys(row).length));
+  // Count one extra column for values the ORM generates during insert, such as CreditCardAssumption.id.
+  const columnCount = inputColumnCount + 1;
+  const batchSize = Math.max(1, Math.floor(MAX_BIND_PARAMETERS_PER_INSERT / columnCount));
+  for (let start = 0; start < rows.length; start += batchSize) {
+    await collection.createAndCount(rows.slice(start, start + batchSize));
+  }
+}
+
 export async function buildExportData(prisma: TransactionClient): Promise<DataExportPayloadData> {
   const [
     accounts,
@@ -220,7 +238,7 @@ export async function replaceAllData(data: ExportData) {
     await tx.orm.public.Setting.where(all()).deleteAndCount();
 
     if (data.accounts.length > 0) {
-      await tx.orm.public.Account.createAndCount(
+      await insertInBatches(tx.orm.public.Account,
         data.accounts.map(account => ({
           id: account.id,
           name: account.name,
@@ -239,7 +257,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.recurringItems.length > 0) {
-      await tx.orm.public.RecurringItem.createAndCount(
+      await insertInBatches(tx.orm.public.RecurringItem,
         data.recurringItems.map(item => ({
           id: item.id,
           name: item.name,
@@ -263,7 +281,7 @@ export async function replaceAllData(data: ExportData) {
       );
       const changes = data.recurringItems.flatMap((item) => item.amountChanges);
       if (changes.length > 0) {
-        await tx.orm.public.RecurringItemAmountChange.createAndCount(
+        await insertInBatches(tx.orm.public.RecurringItemAmountChange,
           changes.map(change => ({
             id: change.id,
             recurringItemId: change.recurringItemId,
@@ -277,7 +295,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.creditCards.length > 0) {
-      await tx.orm.public.CreditCard.createAndCount(
+      await insertInBatches(tx.orm.public.CreditCard,
         data.creditCards.map(card => ({
           id: card.id,
           name: card.name,
@@ -295,12 +313,12 @@ export async function replaceAllData(data: ExportData) {
       const assumptions = data.creditCards.flatMap((card) => (card.assumptions ?? [{ amount: card.assumptionAmount, startMonth: null, endMonth: null }])
         .map((period, sortOrder) => ({ creditCardId: card.id, ...period, sortOrder })));
       if (assumptions.length > 0) {
-        await tx.orm.public.CreditCardAssumption.createAndCount(assumptions);
+        await insertInBatches(tx.orm.public.CreditCardAssumption, assumptions);
       }
     }
 
     if (data.subscriptions.length > 0) {
-      await tx.orm.public.Subscription.createAndCount(
+      await insertInBatches(tx.orm.public.Subscription,
         data.subscriptions.map(subscription => ({
           id: subscription.id,
           name: subscription.name,
@@ -322,7 +340,7 @@ export async function replaceAllData(data: ExportData) {
       );
       const changes = data.subscriptions.flatMap((subscription) => subscription.amountChanges);
       if (changes.length > 0) {
-        await tx.orm.public.SubscriptionAmountChange.createAndCount(
+        await insertInBatches(tx.orm.public.SubscriptionAmountChange,
           changes.map(change => ({
             id: change.id,
             subscriptionId: change.subscriptionId,
@@ -336,7 +354,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.salaryRecords.length > 0) {
-      await tx.orm.public.SalaryRecord.createAndCount(
+      await insertInBatches(tx.orm.public.SalaryRecord,
         data.salaryRecords.map(record => ({
           id: record.id,
           paidOn: record.paidOn.slice(0, 10),
@@ -372,7 +390,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.donations.length > 0) {
-      await tx.orm.public.Donation.createAndCount(
+      await insertInBatches(tx.orm.public.Donation,
         data.donations.map(donation => ({
           id: donation.id,
           recipient: donation.recipient,
@@ -387,7 +405,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.furusatoSimulationInputs.length > 0) {
-      await tx.orm.public.FurusatoSimulationInput.createAndCount(
+      await insertInBatches(tx.orm.public.FurusatoSimulationInput,
         data.furusatoSimulationInputs.map(input => ({
           id: input.id,
           year: input.year,
@@ -401,7 +419,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.loans.length > 0) {
-      await tx.orm.public.Loan.createAndCount(
+      await insertInBatches(tx.orm.public.Loan,
         data.loans.map(loan => ({
           id: loan.id,
           name: loan.name,
@@ -419,7 +437,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.people.length > 0) {
-      await tx.orm.public.Person.createAndCount(
+      await insertInBatches(tx.orm.public.Person,
         data.people.map(person => ({
           id: person.id,
           name: person.name,
@@ -433,7 +451,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.creditCardBillings.length > 0) {
-      await tx.orm.public.CreditCardBilling.createAndCount(
+      await insertInBatches(tx.orm.public.CreditCardBilling,
         data.creditCardBillings.map(billing => ({
           id: billing.id,
           yearMonth: billing.yearMonth,
@@ -445,7 +463,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (creditCardItems.length > 0) {
-      await tx.orm.public.CreditCardItem.createAndCount(
+      await insertInBatches(tx.orm.public.CreditCardItem,
         creditCardItems.map(item => ({
           id: item.id,
           billingId: item.billingId,
@@ -457,7 +475,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.transactions.length > 0) {
-      await tx.orm.public.Transaction.createAndCount(
+      await insertInBatches(tx.orm.public.Transaction,
         data.transactions.map(transaction => ({
           id: transaction.id,
           accountId: transaction.accountId,
@@ -474,7 +492,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.transactionSplits.length > 0) {
-      await tx.orm.public.TransactionSplit.createAndCount(
+      await insertInBatches(tx.orm.public.TransactionSplit,
         data.transactionSplits.map(split => ({
           id: split.id,
           date: split.date.slice(0, 10),
@@ -490,7 +508,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.splitShares.length > 0) {
-      await tx.orm.public.SplitShare.createAndCount(
+      await insertInBatches(tx.orm.public.SplitShare,
         data.splitShares.map(share => ({
           id: share.id,
           splitId: share.splitId,
@@ -502,7 +520,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.settlements.length > 0) {
-      await tx.orm.public.Settlement.createAndCount(
+      await insertInBatches(tx.orm.public.Settlement,
         data.settlements.map(settlement => ({
           id: settlement.id,
           kind: settlement.kind,
@@ -516,7 +534,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.settlementAllocations.length > 0) {
-      await tx.orm.public.SettlementAllocation.createAndCount(
+      await insertInBatches(tx.orm.public.SettlementAllocation,
         data.settlementAllocations.map(allocation => ({
           id: allocation.id,
           settlementId: allocation.settlementId,
@@ -527,7 +545,7 @@ export async function replaceAllData(data: ExportData) {
     }
 
     if (data.settings.length > 0) {
-      await tx.orm.public.Setting.createAndCount(
+      await insertInBatches(tx.orm.public.Setting,
         data.settings.map(setting => ({
           key: setting.key,
           value: setting.value,
