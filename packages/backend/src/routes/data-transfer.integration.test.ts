@@ -406,6 +406,59 @@ describe("data transfer routes", () => {
     expect(secondExport).toEqual(firstExport);
   });
 
+  it("restores offset timestamps by their UTC date like Prisma 7", async () => {
+    await seedBackupDataset();
+    const person = await testPrisma.orm.public.Person.create({ name: "Taro", sortOrder: 1 });
+    const split = await testPrisma.orm.public.TransactionSplit.include("shares").create({
+      date: "2026-06-22",
+      description: "Lunch",
+      memo: null,
+      amount: 3000,
+      method: "equal",
+      ownRatio: 1,
+      shares: rows => rows.create({ personId: person.id, amount: 1500 }),
+    });
+    await testPrisma.orm.public.Settlement.create({
+      kind: "offset",
+      personId: person.id,
+      date: "2026-06-23",
+      allocations: rows => rows.create({ shareId: split.shares[0].id, amount: 1000 }),
+    });
+    const backup = await exportData();
+    const offsetData = structuredClone(backup.data);
+    const offsetDateTime = (value: string) => {
+      const nextDay = new Date(value);
+      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      return `${nextDay.toISOString().slice(0, 10)}T00:30:00+09:00`;
+    };
+    const offsetNullableDateTime = (value: string | null) => value === null ? null : offsetDateTime(value);
+
+    for (const item of offsetData.recurringItems) {
+      item.startDate = offsetNullableDateTime(item.startDate);
+      item.endDate = offsetNullableDateTime(item.endDate);
+    }
+    for (const subscription of offsetData.subscriptions) {
+      subscription.startDate = offsetDateTime(subscription.startDate);
+      subscription.endDate = offsetNullableDateTime(subscription.endDate);
+    }
+    for (const record of offsetData.salaryRecords) record.paidOn = offsetDateTime(record.paidOn);
+    for (const donation of offsetData.donations) donation.donatedOn = offsetDateTime(donation.donatedOn);
+    for (const loan of offsetData.loans) loan.startDate = offsetDateTime(loan.startDate);
+    for (const billing of offsetData.creditCardBillings) billing.settlementDate = offsetNullableDateTime(billing.settlementDate);
+    for (const transaction of offsetData.transactions) transaction.date = offsetDateTime(transaction.date);
+    for (const transactionSplit of offsetData.transactionSplits) transactionSplit.date = offsetDateTime(transactionSplit.date);
+    for (const settlement of offsetData.settlements) settlement.date = offsetDateTime(settlement.date);
+
+    const response = await client.post("/api/import", {
+      formatVersion: 1,
+      mode: "replace",
+      data: offsetData,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await exportData()).data).toEqual(backup.data);
+  });
+
   it("restores transactions in batches below the PostgreSQL bind parameter limit", async () => {
     const account = await createAccount(testPrisma, { name: "Bulk import account" });
     const backup = await exportData();

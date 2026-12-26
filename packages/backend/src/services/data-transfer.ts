@@ -12,6 +12,15 @@ function parseNullableDate(value: string | null) {
   return value === null ? null : parseDate(value);
 }
 
+// Prisma 7 stored the UTC date of these timestamps in date columns.
+function parseDateOnly(value: string) {
+  return parseDate(value).toISOString().slice(0, 10);
+}
+
+function parseNullableDateOnly(value: string | null) {
+  return value === null ? null : parseDateOnly(value);
+}
+
 function toIsoString(value: Date | string) {
   if (typeof value === "string") return value + "T00:00:00.000Z";
   return value.toISOString();
@@ -270,8 +279,8 @@ export async function replaceAllData(data: ExportData) {
           accountId: item.accountId,
           transferToAccountId: item.transferToAccountId,
           enabled: item.enabled,
-          startDate: item.startDate?.slice(0, 10) ?? null,
-          endDate: item.endDate?.slice(0, 10) ?? null,
+          startDate: parseNullableDateOnly(item.startDate),
+          endDate: parseNullableDateOnly(item.endDate),
           dateShiftPolicy: item.dateShiftPolicy,
           sortOrder: item.sortOrder,
           deletedAt: parseNullableDate(item.deletedAt),
@@ -285,7 +294,7 @@ export async function replaceAllData(data: ExportData) {
           changes.map(change => ({
             id: change.id,
             recurringItemId: change.recurringItemId,
-            effectiveFrom: change.effectiveFrom.slice(0, 10),
+            effectiveFrom: parseDateOnly(change.effectiveFrom),
             amount: change.amount,
             createdAt: parseDate(change.createdAt),
             updatedAt: parseDate(change.updatedAt),
@@ -328,10 +337,10 @@ export async function replaceAllData(data: ExportData) {
           exchangeRateUpdatedAt: parseDate(subscription.exchangeRateUpdatedAt),
           recurrence: subscription.recurrence,
           interval: subscription.interval,
-          startDate: subscription.startDate.slice(0, 10),
+          startDate: parseDateOnly(subscription.startDate),
           dayOfMonth: subscription.dayOfMonth,
           dayOfWeek: subscription.dayOfWeek,
-          endDate: subscription.endDate?.slice(0, 10) ?? null,
+          endDate: parseNullableDateOnly(subscription.endDate),
           paymentSource: subscription.paymentSource,
           deletedAt: parseNullableDate(subscription.deletedAt),
           createdAt: parseDate(subscription.createdAt),
@@ -344,7 +353,7 @@ export async function replaceAllData(data: ExportData) {
           changes.map(change => ({
             id: change.id,
             subscriptionId: change.subscriptionId,
-            effectiveFrom: change.effectiveFrom.slice(0, 10),
+            effectiveFrom: parseDateOnly(change.effectiveFrom),
             amount: change.amount,
             createdAt: parseDate(change.createdAt),
             updatedAt: parseDate(change.updatedAt),
@@ -357,7 +366,7 @@ export async function replaceAllData(data: ExportData) {
       await insertInBatches(tx.orm.public.SalaryRecord,
         data.salaryRecords.map(record => ({
           id: record.id,
-          paidOn: record.paidOn.slice(0, 10),
+          paidOn: parseDateOnly(record.paidOn),
           kind: record.kind,
           name: record.name,
           grossAmount: record.grossAmount,
@@ -396,7 +405,7 @@ export async function replaceAllData(data: ExportData) {
           recipient: donation.recipient,
           amount: donation.amount,
           memo: donation.memo,
-          donatedOn: donation.donatedOn.slice(0, 10),
+          donatedOn: parseDateOnly(donation.donatedOn),
           deletedAt: parseNullableDate(donation.deletedAt),
           createdAt: parseDate(donation.createdAt),
           updatedAt: parseDate(donation.updatedAt),
@@ -424,7 +433,7 @@ export async function replaceAllData(data: ExportData) {
           id: loan.id,
           name: loan.name,
           totalAmount: loan.totalAmount,
-          startDate: loan.startDate.slice(0, 10),
+          startDate: parseDateOnly(loan.startDate),
           paymentCount: loan.paymentCount,
           dateShiftPolicy: loan.dateShiftPolicy,
           paymentMethod: loan.paymentMethod,
@@ -455,7 +464,7 @@ export async function replaceAllData(data: ExportData) {
         data.creditCardBillings.map(billing => ({
           id: billing.id,
           yearMonth: billing.yearMonth,
-          settlementDate: billing.settlementDate?.slice(0, 10) ?? null,
+          settlementDate: parseNullableDateOnly(billing.settlementDate),
           createdAt: parseDate(billing.createdAt),
           updatedAt: parseDate(billing.updatedAt),
         })),
@@ -481,7 +490,7 @@ export async function replaceAllData(data: ExportData) {
           accountId: transaction.accountId,
           transferToAccountId: transaction.transferToAccountId,
           forecastEventId: transaction.forecastEventId,
-          date: transaction.date.slice(0, 10),
+          date: parseDateOnly(transaction.date),
           type: transaction.type,
           description: transaction.description,
           amount: transaction.amount,
@@ -495,7 +504,7 @@ export async function replaceAllData(data: ExportData) {
       await insertInBatches(tx.orm.public.TransactionSplit,
         data.transactionSplits.map(split => ({
           id: split.id,
-          date: split.date.slice(0, 10),
+          date: parseDateOnly(split.date),
           description: split.description,
           memo: split.memo,
           amount: split.amount,
@@ -526,7 +535,7 @@ export async function replaceAllData(data: ExportData) {
           kind: settlement.kind,
           personId: settlement.personId,
           transactionId: settlement.transactionId,
-          date: settlement.date.slice(0, 10),
+          date: parseDateOnly(settlement.date),
           note: settlement.note,
           createdAt: parseDate(settlement.createdAt),
         })),
