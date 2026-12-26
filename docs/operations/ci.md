@@ -4,7 +4,6 @@ title: CI と依存更新
 description: PR 実行の権限、結果の通知と依存更新の制限。
 sources:
   - resource: ../../.github/workflows/ci.yml
-  - resource: ../../.github/workflows/renovate.yaml
   - resource: ../../renovate.json5
   - resource: ../../Dockerfile
   - resource: ../../compose.yaml
@@ -19,11 +18,11 @@ PRコードを実行するCIには `contents: read` だけを与える。
 この処理はPRコードのcheckout、依存のインストール、artifactのダウンロード・実行を行わない。
 コメントはGitHubの実行メタデータから作る比較表へのリンクだけとする。
 
-このリポジトリが直接参照するActionと共有workflow、Dockerfile・Compose・Renovate実行イメージは公開済みのバージョンタグで固定する。
+このリポジトリが直接参照するActionと共有workflow、Dockerfile・Composeは公開済みのバージョンタグで固定する。
 原則としてパッチ番号まで指定し、PostgreSQLのように上流がメジャー・マイナーの2要素で表すものは、その形式に従う。
 RenovateによるコミットSHA・イメージdigestへの固定は無効にする。
 共有workflow内のActionは共有リポジトリで管理する。
-RenovateのGitHub Appトークンはこのリポジトリだけを対象とする。
+Renovateは `Soli0222/repo-baseline` から集中実行し、このリポジトリには実行用のworkflowとApp鍵を置かない。
 依存更新は他のアプリリポジトリと同じく、major更新を含めてCI成功後に自動マージする。
 Action・共有workflow・コンテナ・バージョン範囲の更新にも同じ方針を適用する。
 npmの公開後待機は `security:minimumReleaseAgeNpm` プリセットに従い、プリセットが対象外とする更新種類にも独自の手動承認は追加しない。

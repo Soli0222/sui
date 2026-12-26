@@ -31,13 +31,6 @@
   customManagers: [
     {
       customType: 'regex',
-      managerFilePatterns: ['/^\\.github/workflows/renovate\\.yaml$/'],
-      matchStrings: ['renovate-version:\\s*"(?<currentValue>\\d+\\.\\d+\\.\\d+)"'],
-      depNameTemplate: 'ghcr.io/renovatebot/renovate',
-      datasourceTemplate: 'docker',
-    },
-    {
-      customType: 'regex',
       managerFilePatterns: [
         '/^charts/.+/values\\.yaml$/',
       ],
