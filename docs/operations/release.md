@@ -5,7 +5,6 @@ description: release-please の PR、週次マージ、イメージと Helm char
 tags: [release, ci, deployment]
 sources:
   - resource: ../../.github/workflows/release.yml
-  - resource: ../../.github/workflows/weekly-release.yaml
   - resource: ../../.github/workflows/release-retry.yaml
   - resource: ../../release-please-config.json
 generated: { by: devin/devin, at: 2026-11-22T14:00:00Z }
@@ -13,7 +12,7 @@ generated: { by: devin/devin, at: 2026-11-22T14:00:00Z }
 
 # リリース PR を作成してマージする
 
-mainへ変更が入ると、`Release Pipeline` workflowがrelease-pleaseでリリースPRを作成・更新する。
+`Soli0222/repo-baseline`の`Central Release PRs`が毎日、mainの変更からrelease-pleaseでリリースPRを作成・更新する。
 `feat`はminor、`fix`・`perf`はpatch、破壊的変更はmajorの採番に使う。
 ルートと配下4パッケージのversion、ChartのappVersion、変更履歴を一つのPRで更新する。
 アプリは一つのversionで公開し、パッケージごとにはリリースしない。
@@ -24,15 +23,15 @@ Gitタグは既存の履歴に合わせ、`v`なしのSemVerを使う。
 リリース処理は直列に実行するが、mainへのマージは処理中にも進むため、後続の実行で再調整できるようにする。
 追加のAPI呼び出しやCI実行が生じることは許容する。
 
-`Weekly Release PR Merge`は毎週日曜07:00 JSTに実行する。
+`Soli0222/repo-baseline`の`Central Release Merge`は毎週日曜07:00 JSTに実行する。
 対象はmain向けの所定のrelease-pleaseブランチで、GitHub Appが作成し、`autorelease: pending`ラベルを持つdraft以外のPRに限る。
 `CI required`の成功と、Chart Guardを含む他のcheckの完了、マージ可能状態を確認してsquash mergeする。
 確認したhead SHAを指定し、検証後に更新されたPRはマージしない。
 checkがない・検証中・失敗・候補が曖昧な場合にはマージしない。
 
-急ぐ場合は同じworkflowを手動実行するか、checkの成功を確認してrelease PRを手動でマージする。
-`Release Pipeline`の手動実行はrelease-pleaseの再調整用であり、バージョン入力や即時公開は行わない。
-リリースPRの依存定義がmainと食い違った場合は、mainのpackage.jsonとlockfileの整合性を確認してから手動実行で再生成し、CIの成功を確認する。
+急ぐ場合はcheckの成功を確認してrelease PRを手動でマージする。集中マージworkflowの`scope=all`は他の管理対象も処理するため、単一アプリの緊急リリースには使わない。
+`Release Pipeline`の手動実行はマージ済みrelease PRからのタグとRelease作成用であり、PRの再生成は行わない。
+リリースPRの依存定義がmainと食い違った場合は、mainのpackage.jsonとlockfileの整合性を確認してからrepo-baselineの`Central Release PRs`を手動実行で再生成し、CIの成功を確認する。
 自動採番を調整するときはrelease-pleaseの`Release-As`指定を使い、PRのversionと変更履歴を確認する。
 mainの自動リリースは安定版を対象とし、RC用の自動リリースブランチは設けない。
 
@@ -74,9 +73,9 @@ chartだけを復旧するときは`Publish Helm Chart`を手動実行する。
 
 # 設定と手元での検証
 
-release PR作成と週次マージには、既存の`RENOVATE_CLIENT_ID`・`RENOVATE_PRIVATE_KEY`からこのリポジトリ限定のGitHub App tokenを作る。
-Appにはcontents・issues・pull requestsの書き込みと、checks・statusesの読み取り権限が必要になる。
-imageとchartの公開にはjob単位の`GITHUB_TOKEN`を使う。
+release PR作成と週次マージはrepo-baselineだけに鍵を置いたrelease Appで集中実行する。このリポジトリにはApp鍵を置かない。
+移行前のRenovate Appが作ったpending release PRも、集中マージの検証対象に含む。
+このリポジトリでのRelease作成とimage・chart公開にはjob単位の`GITHUB_TOKEN`を使い、同じrunの`needs`で接続する。
 PRの検証とbranch protectionの設定方針は[CIと依存更新](./ci.md)を参照する。
 
 ```bash
