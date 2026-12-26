@@ -1,0 +1,4 @@
+pre-commit:
+  commands:
+    docs:
+      run: make docs-check

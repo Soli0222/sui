@@ -47,6 +47,8 @@ concept document の意味を変更したら、`generated` を実際の生成者
 | ビルド | `make build` |
 | 文書検証 | `make docs-check` |
 
+`lefthook install` は任意です。フックの `make docs-check` には `scripts/docs/requirements.txt` の依存をインストールした Python が必要です。
+
 ### テストを書くとき
 
 - 新規追加の前に既存ケースの拡張で足りるか確認する。E2E を追加する PR には実ブラウザが必要な理由を書く。同じ境界値を複数の層で網羅しない。
