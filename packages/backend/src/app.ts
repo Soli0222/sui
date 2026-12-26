@@ -1,5 +1,6 @@
 import { context, propagation, SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
 import { cors } from "hono/cors";
+import { routePath } from "hono/route";
 import { Hono } from "hono";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -147,7 +148,7 @@ export function createApp({
     let status = 500;
 
     const parentContext = propagation.extract(context.active(), c.req.header());
-    const spanName = `${c.req.method} ${c.req.routePath ?? c.req.path}`;
+    const spanName = `${c.req.method} ${routePath(c) || c.req.path}`;
 
     await tracer.startActiveSpan(
       spanName,
@@ -168,7 +169,7 @@ export function createApp({
           span.setStatus({ code: SpanStatusCode.ERROR });
           throw error;
         } finally {
-          const route = c.req.routePath ?? c.req.path;
+          const route = routePath(c) || c.req.path;
           span.updateName(`${c.req.method} ${route}`);
           span.setAttribute("http.route", route);
 
