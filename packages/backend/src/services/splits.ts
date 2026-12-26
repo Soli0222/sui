@@ -1,4 +1,4 @@
-import type { PrismaClient, Prisma } from "@sui/db";
+import type { PrismaClient, Shape, Models } from "@sui/db";
 import type {
   CreateSplitPayload,
   SettlementAllocation,
@@ -10,54 +10,47 @@ import type {
   SplitsResponse,
 } from "@sui/shared";
 import { BadRequestError, ConflictError, NotFoundError } from "../lib/http";
-import { fromDateOnlyString } from "../lib/dates";
 
 type UpsertSplitInput = CreateSplitPayload;
 
-type PrismaShareWithAllocations = Prisma.SplitShareGetPayload<{
-  include: { allocations: true; person: true; split: true };
-}>;
+type PrismaShareWithAllocations = Shape<Models.public_SplitShare, { "+": "person" | "allocations" | "split" }>;
 
-type PrismaSplitWithShares = Prisma.TransactionSplitGetPayload<{
-  include: { shares: { include: { allocations: true; person: true } } };
-}>;
+type PrismaSplitWithShares = Shape<Models.public_TransactionSplit, { shares: { "+": "person" | "allocations" } }>;
 
 export async function createSplit(
   prisma: PrismaClient,
   input: UpsertSplitInput,
 ): Promise<SplitResponse> {
-  return prisma.$transaction(async (tx) => {
+  return prisma.transaction(async (tx) => {
     const { date, description, memo, amount, method, ownRatio, shares: memberInputs } = validateInput(input);
 
     const personIds = memberInputs.map((share) => share.personId);
-    const people = await tx.person.findMany({
-      where: { id: { in: personIds }, deletedAt: null },
-    });
+    const people = await tx.orm.public.Person.where({ deletedAt: null })
+      .where(row => row.id.in(personIds))
+      .all();
     if (people.length !== personIds.length) {
       throw new BadRequestError("One or more persons not found");
     }
 
     const calculated = calculateShareAmounts(amount, method, ownRatio, memberInputs);
 
-    const split = await tx.transactionSplit.create({
-      data: {
-        date,
-        description,
-        memo,
-        amount,
-        method,
-        ownRatio,
-        shares: {
-          create: calculated.map((share) => ({
+    const split = await tx.orm.public.TransactionSplit.include("shares", rows =>
+      rows.include("person").include("allocations"),
+    ).create({
+      date,
+      description,
+      memo,
+      amount,
+      method,
+      ownRatio,
+      shares: rows =>
+        rows.create(
+          calculated.map(share => ({
             personId: share.personId,
             ratio: share.ratio,
             amount: share.amount,
           })),
-        },
-      },
-      include: {
-        shares: { include: { person: true, allocations: true } },
-      },
+        ),
     });
 
     return buildSplitResponse(split);
@@ -65,12 +58,9 @@ export async function createSplit(
 }
 
 export async function getSplit(prisma: PrismaClient, id: string): Promise<SplitResponse | null> {
-  const split = await prisma.transactionSplit.findUnique({
-    where: { id },
-    include: {
-      shares: { include: { person: true, allocations: true } },
-    },
-  });
+  const split = await prisma.orm.public.TransactionSplit.where({ id })
+    .include("shares", rows => rows.include("person").include("allocations"))
+    .first();
   if (!split) {
     return null;
   }
@@ -82,11 +72,10 @@ export async function updateSplit(
   id: string,
   input: UpsertSplitInput,
 ): Promise<SplitResponse> {
-  return prisma.$transaction(async (tx) => {
-    const existing = await tx.transactionSplit.findUnique({
-      where: { id },
-      include: { shares: { include: { allocations: true } } },
-    });
+  return prisma.transaction(async (tx) => {
+    const existing = await tx.orm.public.TransactionSplit.where({ id })
+      .include("shares", rows => rows.include("allocations"))
+      .first();
     if (!existing) {
       throw new NotFoundError("Split not found");
     }
@@ -97,55 +86,52 @@ export async function updateSplit(
     const { date, description, memo, amount, method, ownRatio, shares: memberInputs } = validateInput(input);
 
     const personIds = memberInputs.map((share) => share.personId);
-    const people = await tx.person.findMany({
-      where: { id: { in: personIds }, deletedAt: null },
-    });
+    const people = await tx.orm.public.Person.where({ deletedAt: null })
+      .where(row => row.id.in(personIds))
+      .all();
     if (people.length !== personIds.length) {
       throw new BadRequestError("One or more persons not found");
     }
 
     const calculated = calculateShareAmounts(amount, method, ownRatio, memberInputs);
 
-    await tx.splitShare.deleteMany({ where: { splitId: id } });
-    const split = await tx.transactionSplit.update({
-      where: { id },
-      data: {
+    await tx.orm.public.SplitShare.where({ splitId: id }).deleteAndCount();
+    const split = await tx.orm.public.TransactionSplit.where({ id })
+      .include("shares", rows => rows.include("person").include("allocations"))
+      .updateFirst({
         date,
         description,
         memo,
         amount,
         method,
         ownRatio,
-        shares: {
-          create: calculated.map((share) => ({
-            personId: share.personId,
-            ratio: share.ratio,
-            amount: share.amount,
-          })),
-        },
-      },
-      include: {
-        shares: { include: { person: true, allocations: true } },
-      },
-    });
+        shares: rows =>
+          rows.create(
+            calculated.map(share => ({
+              personId: share.personId,
+              ratio: share.ratio,
+              amount: share.amount,
+            })),
+          ),
+      });
 
+    if (!split) throw new NotFoundError("Split not found");
     return buildSplitResponse(split);
   });
 }
 
 export async function deleteSplit(prisma: PrismaClient, id: string): Promise<void> {
-  return prisma.$transaction(async (tx) => {
-    const split = await tx.transactionSplit.findUnique({
-      where: { id },
-      include: { shares: { include: { allocations: true } } },
-    });
+  return prisma.transaction(async (tx) => {
+    const split = await tx.orm.public.TransactionSplit.where({ id })
+      .include("shares", rows => rows.include("allocations"))
+      .first();
     if (!split) {
       throw new NotFoundError("Split not found");
     }
     if (split.shares.some((share) => share.allocations.length > 0)) {
       throw new ConflictError("Cannot delete split with existing settlements");
     }
-    await tx.transactionSplit.delete({ where: { id } });
+    await tx.orm.public.TransactionSplit.where({ id }).deleteFirst();
   });
 }
 
@@ -153,26 +139,15 @@ export async function listSplits(
   prisma: PrismaClient,
   filters: { status?: SplitStatus; personId?: string; from?: string; to?: string } = {},
 ): Promise<SplitsResponse> {
-  const where: Prisma.TransactionSplitWhereInput = {};
-
-  if (filters.personId) {
-    where.shares = { some: { personId: filters.personId } };
-  }
-
-  if (filters.from || filters.to) {
-    where.date = {
-      ...(filters.from ? { gte: parseDateOnly(filters.from) } : {}),
-      ...(filters.to ? { lte: parseDateOnly(filters.to) } : {}),
-    };
-  }
-
-  const splits = await prisma.transactionSplit.findMany({
-    where,
-    include: {
-      shares: { include: { person: true, allocations: true } },
-    },
-    orderBy: { date: "desc" },
-  });
+  const { personId, from, to } = filters;
+  const splits = await prisma.orm.public.TransactionSplit.with(
+    q => personId && q.where(row => row.shares.some({ personId })),
+  )
+    .with(q => from && q.where(row => row.date.gte(from)))
+    .with(q => to && q.where(row => row.date.lte(to)))
+    .orderBy(row => row.date.desc())
+    .include("shares", rows => rows.include("person").include("allocations"))
+    .all();
 
   const items = splits.map((split) => buildSplitListItem(split));
 
@@ -280,7 +255,7 @@ export function getShareStatus(share: { amount: number; allocations: Pick<Settle
 }
 
 function validateInput(input: UpsertSplitInput) {
-  const date = fromDateOnlyString(input.date);
+  const date = input.date;
   const description = input.description.trim();
   if (!description) {
     throw new BadRequestError("Description is required");
@@ -310,7 +285,7 @@ function buildShareItem(share: PrismaShareWithAllocations): SplitShareItem {
     id: share.id,
     splitId: share.splitId,
     splitDescription: share.split.description,
-    splitDate: share.split.date.toISOString().slice(0, 10),
+    splitDate: share.split.date,
     personId: share.personId,
     personName: share.person.name,
     ratio: share.ratio,
@@ -323,12 +298,12 @@ function buildShareItem(share: PrismaShareWithAllocations): SplitShareItem {
 
 function buildSplitResponse(split: PrismaSplitWithShares): SplitResponse {
   const shares = split.shares.map((share) =>
-    buildShareItem({ ...share, split } as unknown as PrismaShareWithAllocations),
+    buildShareItem({ ...share, split }),
   );
   return {
     split: {
       id: split.id,
-      date: split.date.toISOString().slice(0, 10),
+      date: split.date,
       description: split.description,
       memo: split.memo,
       amount: split.amount,
@@ -343,7 +318,7 @@ function buildSplitResponse(split: PrismaSplitWithShares): SplitResponse {
 
 function buildSplitListItem(split: PrismaSplitWithShares): SplitListItem {
   const shares = split.shares.map((share) =>
-    buildShareItem({ ...share, split } as unknown as PrismaShareWithAllocations),
+    buildShareItem({ ...share, split }),
   );
   const totalMemberAmount = shares.reduce((sum, share) => sum + share.amount, 0);
   const ownShare = split.amount - totalMemberAmount;
@@ -353,7 +328,7 @@ function buildSplitListItem(split: PrismaSplitWithShares): SplitListItem {
 
   return {
     id: split.id,
-    date: split.date.toISOString().slice(0, 10),
+    date: split.date,
     description: split.description,
     memo: split.memo,
     amount: split.amount,
@@ -365,8 +340,4 @@ function buildSplitListItem(split: PrismaSplitWithShares): SplitListItem {
     createdAt: split.createdAt.toISOString(),
     updatedAt: split.updatedAt.toISOString(),
   };
-}
-
-function parseDateOnly(value: string) {
-  return new Date(`${value}T00:00:00.000Z`);
 }

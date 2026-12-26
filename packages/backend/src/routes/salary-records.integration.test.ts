@@ -55,7 +55,7 @@ describe("salary records routes", () => {
     expect(await parseJson<SalaryRecord>(response)).toMatchObject({
       id: record.id, name: "Direct bonus", kind: "bonus", yearEndTaxAdjustment: -5000, netAmount: 295000,
     });
-    await testPrisma.salaryRecord.update({ where: { id: record.id }, data: { deletedAt: new Date() } });
+    await testPrisma.orm.public.SalaryRecord.where({ id: record.id }).updateFirst({ deletedAt: new Date() });
     expect((await client.get(`/api/salary-records/${record.id}`)).status).toBe(404);
     expect((await client.get("/api/salary-records/11111111-1111-4111-a111-111111111111")).status).toBe(404);
     expect((await client.get("/api/salary-records/not-a-uuid")).status).toBe(404);
@@ -164,10 +164,8 @@ describe("salary records routes", () => {
     expect(created.deductionTotal).toBe(97500);
     expect(created.netAmount).toBe(252500);
 
-    const saved = await testPrisma.salaryRecord.findUniqueOrThrow({
-      where: { id: created.id },
-    });
-    expect(saved.paidOn.toISOString().slice(0, 10)).toBe("2026-05-10");
+    const saved = await testPrisma.orm.public.SalaryRecord.where({ id: created.id }).firstOrThrow();
+    expect(saved.paidOn).toBe("2026-05-10");
     expect(saved.grossAmount).toBe(350000);
     expect(saved.baseSalary).toBe(250000);
     expect(saved.commutingAllowance).toBe(10000);
@@ -245,14 +243,12 @@ describe("salary records routes", () => {
       baseSalary: 100000,
     });
 
-    await expect(testPrisma.salaryRecord.update({
-      where: { id: record.id },
-      data: { grossAmount: 90000 },
-    })).rejects.toThrow();
-    await expect(testPrisma.salaryRecord.update({
-      where: { id: record.id },
-      data: { kind: "bonus" },
-    })).rejects.toThrow();
+    await expect(
+      testPrisma.orm.public.SalaryRecord.where({ id: record.id }).updateFirst({ grossAmount: 90000 }),
+    ).rejects.toThrow();
+    await expect(
+      testPrisma.orm.public.SalaryRecord.where({ id: record.id }).updateFirst({ kind: "bonus" }),
+    ).rejects.toThrow();
   });
 
   it("allows negative net amount and omits deduction fields", async () => {
@@ -288,7 +284,7 @@ describe("salary records routes", () => {
     expect(created.deductionTotal).toBe(4000);
     expect(created.netAmount).toBe(346000);
 
-    const saved = await testPrisma.salaryRecord.findUniqueOrThrow({ where: { id: created.id } });
+    const saved = await testPrisma.orm.public.SalaryRecord.where({ id: created.id }).firstOrThrow();
     expect(saved.yearEndTaxAdjustment).toBe(-30000);
     expect(saved.otherDeductions).toBe(-1000);
   });
@@ -404,9 +400,7 @@ describe("salary records routes", () => {
     expect(updated.incomeTax).toBe(30000);
     expect(updated.netAmount).toBe(360000);
 
-    const saved = await testPrisma.salaryRecord.findUniqueOrThrow({
-      where: { id: record.id },
-    });
+    const saved = await testPrisma.orm.public.SalaryRecord.where({ id: record.id }).firstOrThrow();
     expect(saved.grossAmount).toBe(400000);
     expect(saved.name).toBe("Before");
   });
@@ -440,13 +434,11 @@ describe("salary records routes", () => {
     const response = await client.delete(`/api/salary-records/${record.id}`);
     expect(response.status).toBe(204);
 
-    const saved = await testPrisma.salaryRecord.findUniqueOrThrow({
-      where: { id: record.id },
-    });
+    const saved = await testPrisma.orm.public.SalaryRecord.where({ id: record.id }).firstOrThrow();
     expect(saved.deletedAt).not.toBeNull();
 
     const list = await client.get("/api/salary-records");
     const body = await parseJson<SalaryRecord[]>(list);
-    expect(body.some((item) => item.id === record.id)).toBe(false);
+    expect(body.some(item => item.id === record.id)).toBe(false);
   });
 });

@@ -24,19 +24,18 @@ function assumptionRecords(periods: z.infer<typeof assumptionSchema>[]) {
 
 export const creditCardsRoutes = new Hono()
   .get("/", async (c) => {
-    const cards = await prisma.creditCard.findMany({
-      where: { deletedAt: null },
-      include: { account: true, assumptions: { orderBy: { sortOrder: "asc" } } },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    });
+    const cards = await prisma.orm.public.CreditCard.where({ deletedAt: null })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .include("account")
+      .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+      .all();
     return c.json(cards);
   })
   .get("/:id/assumption-suggestion", async (c) => {
     try {
-      const card = await prisma.creditCard.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-        select: { id: true },
-      });
+      const card = await prisma.orm.public.CreditCard.where({ id: c.req.param("id"), deletedAt: null })
+        .select("id")
+        .first();
       if (!card) {
         return notFound(c, "Credit card not found");
       }
@@ -62,9 +61,11 @@ export const creditCardsRoutes = new Hono()
         return c.json({ error: "assumptions or assumptionAmount is required" }, 400);
       }
       const periods = body.assumptions ?? [{ amount: body.assumptionAmount ?? 0, startMonth: null, endMonth: null }];
-      const card = await prisma.creditCard.create({
-        data: { ...buildCreditCardData(body, periods[0]?.amount ?? 0), assumptions: { create: assumptionRecords(periods) } },
-        include: { assumptions: { orderBy: { sortOrder: "asc" } } },
+      const card = await prisma.orm.public.CreditCard.include("assumptions", rows =>
+        rows.orderBy(row => row.sortOrder.asc()),
+      ).create({
+        ...buildCreditCardData(body, periods[0]?.amount ?? 0),
+        ...(periods.length ? { assumptions: rows => rows.create(assumptionRecords(periods)) } : {}),
       });
       return c.json(card, 201);
     } catch (error) {
@@ -74,10 +75,9 @@ export const creditCardsRoutes = new Hono()
   .put("/:id", async (c) => {
     try {
       const body = updatePayloadSchema.parse(await c.req.json());
-      const existing = await prisma.creditCard.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-        include: { assumptions: { orderBy: { sortOrder: "asc" } } },
-      });
+      const existing = await prisma.orm.public.CreditCard.where({ id: c.req.param("id"), deletedAt: null })
+        .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+        .first();
       if (!existing) {
         return notFound(c, "Credit card not found");
       }
@@ -89,31 +89,34 @@ export const creditCardsRoutes = new Hono()
         ? [{ amount: body.assumptionAmount, startMonth: existing.assumptions[0]?.startMonth ?? null, endMonth: existing.assumptions[0]?.endMonth ?? null }]
         : undefined);
 
-      const card = await prisma.creditCard.update({
-        where: { id: existing.id },
-        data: {
+      const card = await prisma.orm.public.CreditCard.where({ id: existing.id })
+        .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+        .updateFirst({
           ...buildCreditCardData(body, periods ? (periods[0]?.amount ?? 0) : existing.assumptionAmount),
-          ...(periods ? { assumptions: { deleteMany: {}, create: assumptionRecords(periods) } } : {}),
-        },
-        include: { assumptions: { orderBy: { sortOrder: "asc" } } },
-      });
+          ...(periods
+            ? {
+                assumptions: rows =>
+                  periods.length
+                    ? [rows.deleteAll(), rows.create(assumptionRecords(periods))]
+                    : rows.deleteAll(),
+              }
+            : {}),
+        });
       return c.json(card);
     } catch (error) {
       return handleRouteError(c, error);
     }
   })
   .delete("/:id", async (c) => {
-    const existing = await prisma.creditCard.findFirst({
-      where: { id: c.req.param("id"), deletedAt: null },
-    });
+    const existing = await prisma.orm.public.CreditCard.where({
+      id: c.req.param("id"),
+      deletedAt: null,
+    }).first();
     if (!existing) {
       return notFound(c, "Credit card not found");
     }
 
-    await prisma.creditCard.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
-    });
+    await prisma.orm.public.CreditCard.where({ id: existing.id }).updateFirst({ deletedAt: new Date() });
 
     return c.body(null, 204);
   });

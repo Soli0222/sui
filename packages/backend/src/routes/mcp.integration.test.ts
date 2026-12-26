@@ -382,19 +382,40 @@ describe("/mcp with auth disabled", () => {
 
     it("gets people, split shares and settlements solely from preceding tools", async () => {
       mode = "text";
-      await testPrisma.person.createMany({ data: [{ name: "同じ名前", sortOrder: 0 }, { name: "同じ名前", sortOrder: 1 }] });
+      await testPrisma.orm.public.Person.createAndCount([
+        { name: "同じ名前", sortOrder: 0 },
+        { name: "同じ名前", sortOrder: 1 },
+      ]);
       const people = await call<{ people: Row[] }>("list_people");
       expect(people.people).toHaveLength(2);
       const personId = people.people[1].id;
-      const created = await call<{ split: Row; shares: Row[] }>("set_transaction_split", { date: "2026-09-20", description: "食事", amount: 2000, method: "equal", shares: [{ personId }] });
+      const created = await call<{ split: Row; shares: Row[] }>("set_transaction_split", {
+        date: "2026-09-20",
+        description: "食事",
+        amount: 2000,
+        method: "equal",
+        shares: [{ personId }],
+      });
       const list = await call<List>("list_splits", { personId });
-      const split = list.items.find((row) => row.id === created.split.id)!;
-      await call("set_transaction_split", { ...await updateArguments("set_transaction_split", split), splitId: split.id, description: "更新した食事" });
+      const split = list.items.find(row => row.id === created.split.id)!;
+      await call("set_transaction_split", {
+        ...(await updateArguments("set_transaction_split", split)),
+        splitId: split.id,
+        description: "更新した食事",
+      });
       const summary = await call<{ shares: Row[] }>("get_person_summary", { personId });
-      const settlement = await call<{ settlement: Row }>("create_settlement", { kind: "offset", personId, date: "2026-09-21", allocations: [{ shareId: summary.shares[0].id, amount: 1000 }] });
+      const settlement = await call<{ settlement: Row }>("create_settlement", {
+        kind: "offset",
+        personId,
+        date: "2026-09-21",
+        allocations: [{ shareId: summary.shares[0].id, amount: 1000 }],
+      });
       const settled = await call<{ settlements: Row[] }>("get_person_summary", { personId });
       expect(settled.settlements[0].id).toBe(settlement.settlement.id);
-      expect(await call("delete_settlement", { settlementId: settled.settlements[0].id })).toMatchObject({ id: settlement.settlement.id, deleted: true });
+      expect(await call("delete_settlement", { settlementId: settled.settlements[0].id })).toMatchObject({
+        id: settlement.settlement.id,
+        deleted: true,
+      });
     });
 
     it("uses a month key and a forecast event ID to record a human-confirmed transaction", async () => {
@@ -601,7 +622,9 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
   it("accepts refreshed tokens on an existing session and records OAuth audit identity", async () => {
     let waiting = 0;
     let release!: () => void;
-    const bothRequestsArrived = new Promise<void>((resolve) => { release = resolve; });
+    const bothRequestsArrived = new Promise<void>(resolve => {
+      release = resolve;
+    });
     await startOAuthApp({
       mcpBeforeInternalRequestForTests: async ({ method, path }) => {
         if (method !== "POST" || path !== "/api/accounts") return;
@@ -618,25 +641,33 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
     const sessionId = transport.sessionId;
     expect(sessionId).toBeDefined();
 
-    const call = (accessToken: string, id: number, name: string) => fetch(`${baseUrl}/mcp`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "mcp-session-id": sessionId!,
-        "mcp-protocol-version": "2024-11-05",
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id,
-        method: "tools/call",
-        params: {
-          name: "create_account",
-          arguments: { name, balance: 0, balanceOffset: 0, currencyCode: "JPY", exchangeRateToJpy: 1, sortOrder: id },
+    const call = (accessToken: string, id: number, name: string) =>
+      fetch(`${baseUrl}/mcp`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "mcp-session-id": sessionId!,
+          "mcp-protocol-version": "2024-11-05",
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
         },
-      }),
-    });
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id,
+          method: "tools/call",
+          params: {
+            name: "create_account",
+            arguments: {
+              name,
+              balance: 0,
+              balanceOffset: 0,
+              currencyCode: "JPY",
+              exchangeRateToJpy: 1,
+              sortOrder: id,
+            },
+          },
+        }),
+      });
 
     const [firstResponse, refreshedResponse] = await Promise.all([
       call(firstToken, 11, "OAuth first"),
@@ -645,24 +676,28 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
     await closeMcpClient(client, transport);
     expect(firstResponse.status).toBe(200);
     expect(refreshedResponse.status).toBe(200);
-    expect(await testPrisma.account.count()).toBe(2);
+    expect(
+      await testPrisma.orm.public.Account.aggregate(a => ({ total: a.count() })).then(row => row.total),
+    ).toBe(2);
 
-    const apiAudits = audits.filter((item) => item.path === "/api/accounts");
+    const apiAudits = audits.filter(item => item.path === "/api/accounts");
     expect(apiAudits).toHaveLength(2);
     expect(JSON.stringify(apiAudits)).not.toContain("first-token");
     expect(JSON.stringify(apiAudits)).not.toContain("refreshed-token");
     expect(JSON.stringify(apiAudits)).not.toContain(firstToken);
     expect(JSON.stringify(apiAudits)).not.toContain(refreshedToken);
-    expect(apiAudits).toContainEqual(expect.objectContaining({
-      status: 201,
-      authKind: "oauth",
-      subject: "allowed-sub",
-      issuer: provider.issuerUrl,
-      oauthClientId: "chatgpt-client",
-      sessionId: null,
-      apiTokenId: null,
-      clientSource: "mcp",
-    }));
+    expect(apiAudits).toContainEqual(
+      expect.objectContaining({
+        status: 201,
+        authKind: "oauth",
+        subject: "allowed-sub",
+        issuer: provider.issuerUrl,
+        oauthClientId: "chatgpt-client",
+        sessionId: null,
+        apiTokenId: null,
+        clientSource: "mcp",
+      }),
+    );
   });
 
   it("prevents session reuse by another principal and rechecks the allowlist", async () => {
@@ -758,6 +793,8 @@ describe("/mcp with Auth0-style OAuth access tokens", () => {
       body: JSON.stringify({ name: "must-not-be-created" }),
     });
     expect(tokenManagement.status).toBe(401);
-    expect(await testPrisma.apiToken.count()).toBe(0);
+    expect(
+      await testPrisma.orm.public.ApiToken.aggregate(a => ({ total: a.count() })).then(row => row.total),
+    ).toBe(0);
   });
 });

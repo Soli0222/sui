@@ -82,9 +82,7 @@ describe("accounts routes", () => {
 
     expect(success.status).toBe(201);
 
-    const saved = await testPrisma.account.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const saved = await testPrisma.orm.public.Account.where({ id: created.id }).firstOrThrow();
     expect(saved.name).toBe("Wallet");
     expect(saved.balance).toBe(12345);
     expect(saved.balanceOffset).toBe(678);
@@ -120,9 +118,7 @@ describe("accounts routes", () => {
 
     expect(success.status).toBe(201);
 
-    const saved = await testPrisma.account.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const saved = await testPrisma.orm.public.Account.where({ id: created.id }).firstOrThrow();
     expect(saved.currencyCode).toBe("USD");
     expect(saved.exchangeRateToJpy).toBeCloseTo(150.25);
 
@@ -134,9 +130,9 @@ describe("accounts routes", () => {
       exchangeRateToJpy: 150,
       sortOrder: 7,
     });
-    const jpyAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: (await parseJson<{ id: string }>(jpy)).id },
-    });
+    const jpyAccount = await testPrisma.orm.public.Account.where({
+      id: (await parseJson<{ id: string }>(jpy)).id,
+    }).firstOrThrow();
     expect(jpy.status).toBe(201);
     expect(jpyAccount.exchangeRateToJpy).toBe(1);
 
@@ -189,7 +185,7 @@ describe("accounts routes", () => {
     expect(body.account.balance).toBe(1500);
     expect(body.account.lastReconciledAt).not.toBeNull();
 
-    const stored = await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } });
+    const stored = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(stored.balance).toBe(1500);
     expect(stored.lastReconciledAt).not.toBeNull();
   });
@@ -237,9 +233,10 @@ describe("accounts routes", () => {
       adjustment: null;
       account: { balance: number; lastReconciledAt: string | null };
     }>(response);
-    const transactions = await testPrisma.transaction.findMany({
-      where: { accountId: account.id, deletedAt: null },
-    });
+    const transactions = await testPrisma.orm.public.Transaction.where({
+      accountId: account.id,
+      deletedAt: null,
+    }).all();
 
     expect(response.status).toBe(200);
     expect(body.diff).toBe(0);
@@ -290,9 +287,7 @@ describe("accounts routes", () => {
       sortOrder: 9,
     });
 
-    const updated = await testPrisma.account.findUniqueOrThrow({
-      where: { id: target.id },
-    });
+    const updated = await testPrisma.orm.public.Account.where({ id: target.id }).firstOrThrow();
     expect(updated.name).toBe("After");
     expect(updated.balance).toBe(1000);
     expect(updated.balanceOffset).toBe(250);
@@ -314,9 +309,12 @@ describe("accounts routes", () => {
 
   it("keeps the latest balance when a basic update omits balance", async () => {
     const account = await createAccount(testPrisma, { name: "Before", balance: 1000, sortOrder: 1 });
-    const reconciliation = await client.post(`/api/accounts/${account.id}/reconcile`, { actualBalance: 1000 });
+    const reconciliation = await client.post(`/api/accounts/${account.id}/reconcile`, {
+      actualBalance: 1000,
+    });
     expect(reconciliation.status).toBe(200);
-    const reconciledAt = (await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } })).lastReconciledAt;
+    const reconciledAt = (await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow())
+      .lastReconciledAt;
     const transaction = await client.post("/api/transactions", {
       accountId: account.id, date: "2026-09-23", type: "expense", description: "After form opened", amount: 250,
     });
@@ -327,23 +325,39 @@ describe("accounts routes", () => {
     });
     expect(response.status).toBe(200);
     expect(await parseJson(response)).toMatchObject({ name: "After", balance: 750, balanceOffset: 100 });
-    const saved = await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } });
+    const saved = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(saved.balance).toBe(750);
     expect(saved.lastReconciledAt).toEqual(reconciledAt);
-    expect(await testPrisma.transaction.count({ where: { accountId: account.id, type: "adjustment", deletedAt: null } })).toBe(0);
+    expect(
+      await testPrisma.orm.public.Transaction.where({
+        accountId: account.id,
+        type: "adjustment",
+        deletedAt: null,
+      })
+        .aggregate(a => ({ total: a.count() }))
+        .then(row => row.total),
+    ).toBe(0);
   });
 
-  it.each([0, 1200, 1800])("rejects legacy PUT balance %i without updating any fields", async (balance) => {
+  it.each([0, 1200, 1800])("rejects legacy PUT balance %i without updating any fields", async balance => {
     const account = await createAccount(testPrisma, { name: "Before", balance: 1200, sortOrder: 1 });
     const response = await client.put(`/api/accounts/${account.id}`, {
       name: "After", balance, balanceOffset: 500, sortOrder: 2,
     });
     expect(response.status).toBe(400);
     expect(JSON.stringify(await parseJson(response))).toContain("/api/accounts/:id/reconcile");
-    expect(await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } })).toMatchObject({
-      name: "Before", balance: 1200, balanceOffset: 0, sortOrder: 1, lastReconciledAt: null,
+    expect(await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow()).toMatchObject({
+      name: "Before",
+      balance: 1200,
+      balanceOffset: 0,
+      sortOrder: 1,
+      lastReconciledAt: null,
     });
-    expect(await testPrisma.transaction.count({ where: { accountId: account.id } })).toBe(0);
+    expect(
+      await testPrisma.orm.public.Transaction.where({ accountId: account.id })
+        .aggregate(a => ({ total: a.count() }))
+        .then(row => row.total),
+    ).toBe(0);
   });
 
   it("keeps past balance history after reconciliation", async () => {
@@ -374,10 +388,12 @@ describe("accounts routes", () => {
 
     const update = await client.post(`/api/accounts/${account.id}/reconcile`, { actualBalance: 1800 });
     const after = await parseJson<{ points: unknown[] }>(await client.get(historyPath));
-    const adjustments = await testPrisma.transaction.findMany({
-      where: { accountId: account.id, type: "adjustment", deletedAt: null },
-    });
-    const updated = await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } });
+    const adjustments = await testPrisma.orm.public.Transaction.where({
+      accountId: account.id,
+      type: "adjustment",
+      deletedAt: null,
+    }).all();
+    const updated = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
 
     expect(update.status).toBe(200);
     expect(adjustments).toHaveLength(1);
@@ -401,9 +417,7 @@ describe("accounts routes", () => {
 
     expect(success.status).toBe(204);
 
-    const deleted = await testPrisma.account.findUniqueOrThrow({
-      where: { id: target.id },
-    });
+    const deleted = await testPrisma.orm.public.Account.where({ id: target.id }).firstOrThrow();
     expect(deleted.deletedAt).not.toBeNull();
 
     const missing = await client.delete("/api/accounts/00000000-0000-0000-0000-000000000000");
@@ -413,20 +427,31 @@ describe("accounts routes", () => {
 
 
 describe("recurring transfer currencies", () => {
-  it.each(["source", "destination"])("rejects incompatible %s currency edits atomically", async (side) => {
+  it.each(["source", "destination"])("rejects incompatible %s currency edits atomically", async side => {
     const source = await createAccount(testPrisma, { name: "Source", balance: 1000 });
     const destination = await createAccount(testPrisma, { name: "Destination", balance: 1000 });
-    await testPrisma.recurringItem.create({ data: {
-      name: "Transfer", type: "transfer", amount: 100, sortOrder: 0, recurrence: "monthly", dayOfMonth: 1,
-      accountId: source.id, transferToAccountId: destination.id,
-    } });
+    await testPrisma.orm.public.RecurringItem.create({
+      name: "Transfer",
+      type: "transfer",
+      amount: 100,
+      sortOrder: 0,
+      recurrence: "monthly",
+      dayOfMonth: 1,
+      accountId: source.id,
+      transferToAccountId: destination.id,
+    });
     const account = side === "source" ? source : destination;
     const response = await client.put(`/api/accounts/${account.id}`, {
       name: account.name, balanceOffset: 0, sortOrder: 0,
       currencyCode: "USD", exchangeRateToJpy: 150,
     });
     expect(response.status).toBe(400);
-    expect(await testPrisma.account.findUniqueOrThrow({ where: { id: account.id } })).toMatchObject({ balance: 1000, currencyCode: "JPY" });
-    expect(await testPrisma.transaction.count()).toBe(0);
+    expect(await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow()).toMatchObject({
+      balance: 1000,
+      currencyCode: "JPY",
+    });
+    expect(
+      await testPrisma.orm.public.Transaction.aggregate(a => ({ total: a.count() })).then(row => row.total),
+    ).toBe(0);
   });
 });

@@ -1,10 +1,10 @@
 import { payloadSchema, eventsQuerySchema, dashboardQuerySchema, explainQuerySchema, simulatePayloadSchema } from "../schemas/dashboard";
 import { Hono } from "hono";
-import { Prisma } from "@sui/db";
 import type { DashboardExplainResponse, DashboardExplainSourceTotals, DashboardSimulationResponse, ForecastEvent } from "@sui/shared";
 import { DEFAULT_CURRENCY_CODE, DEFAULT_SETTINGS } from "@sui/shared";
 import { z } from "zod";
 import { prisma } from "../lib/db";
+import { hasSqlState } from "../lib/sql-state";
 import { normalizeCurrencyCode, toJpy } from "../lib/currency";
 import { addMonthsToYearMonth, getCurrentYearMonth, getJstToday } from "../lib/dates";
 import { BadRequestError, ConflictError, handleRouteError } from "../lib/http";
@@ -13,7 +13,7 @@ import { buildDashboardCore } from "../services/forecast-core";
 import { confirmForecastEvent } from "../services/transactions";
 
 function isPrismaUniqueConstraintError(error: unknown) {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+  return hasSqlState(error, "23505");
 }
 
 function getLastDayOfYearMonth(yearMonth: string) {
@@ -79,7 +79,7 @@ function createEmptySourceTotals(): DashboardExplainSourceTotals {
 }
 
 function buildTransactionResponse(
-  transaction: Awaited<ReturnType<typeof prisma.transaction.create>>,
+  transaction: import("@sui/db").Transaction,
   currencyAccount: { currencyCode: string; exchangeRateToJpy: number } | null,
   accountName: string | null,
   transferToAccount: { name: string; currencyCode: string } | null,

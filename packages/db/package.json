@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "db:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate deploy",
-    "db:push": "prisma db push",
-    "typecheck": "prisma generate && tsc --project tsconfig.json --noEmit",
+    "db:generate": "prisma contract emit",
+    "prisma:migrate": "node scripts/migrate.mjs",
+    "db:push": "prisma db update --no-advance-ref",
+    "typecheck": "prisma contract emit && tsc --project tsconfig.json --noEmit",
     "test": "node --eval \"\""
   },
   "exports": {
@@ -15,11 +15,11 @@
     "./testing": "./src/testing.ts"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "^7.10.1",
-    "@prisma/client": "^7.10.1",
+    "@prisma/orm-postgres": "^8.0.1",
+    "@prisma/prisma7": "^7.10.1",
     "@sui/shared": "workspace:*",
     "pg": "^8.23.1",
-    "prisma": "^7.10.1"
+    "prisma": "^8.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -2,21 +2,21 @@ import { createPayloadSchema, updatePayloadSchema, reconcilePayloadSchema } from
 import { Hono } from "hono";
 import { INT4_MAX, INT4_MIN } from "@sui/shared";
 import { prisma } from "../lib/db";
-import { fromDateOnlyString, getJstToday } from "../lib/dates";
+import { getJstToday } from "../lib/dates";
 import { BadRequestError, handleRouteError, notFound } from "../lib/http";
 import { assertRecurringTransferCurrency } from "../services/account-currency";
 import { mutateLedger } from "../services/ledger-transaction";
 
 function serializeAdjustment(
   adjustment: {
-    date: Date;
+    date: string;
     createdAt: Date;
     deletedAt: Date | null;
   } & Record<string, unknown>,
 ) {
   return {
     ...adjustment,
-    date: adjustment.date.toISOString().slice(0, 10),
+    date: adjustment.date,
     createdAt: adjustment.createdAt.toISOString(),
     deletedAt: adjustment.deletedAt?.toISOString() ?? null,
   };
@@ -30,16 +30,15 @@ function assertAdjustmentAmount(amount: number) {
 
 export const accountsRoutes = new Hono()
   .get("/", async (c) => {
-    const accounts = await prisma.account.findMany({
-      where: { deletedAt: null },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    });
+    const accounts = await prisma.orm.public.Account.where({ deletedAt: null })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .all();
     return c.json(accounts);
   })
   .post("/", async (c) => {
     try {
       const body = createPayloadSchema.parse(await c.req.json());
-      const account = await prisma.account.create({ data: body });
+      const account = await prisma.orm.public.Account.create(body);
       return c.json(account, 201);
     } catch (error) {
       return handleRouteError(c, error);
@@ -48,10 +47,11 @@ export const accountsRoutes = new Hono()
   .post("/:id/reconcile", async (c) => {
     try {
       const body = reconcilePayloadSchema.parse(await c.req.json());
-      const result = await mutateLedger(async (tx) => {
-        const existing = await tx.account.findFirst({
-          where: { id: c.req.param("id"), deletedAt: null },
-        });
+      const result = await mutateLedger(async tx => {
+        const existing = await tx.orm.public.Account.where({
+          id: c.req.param("id"),
+          deletedAt: null,
+        }).first();
         if (!existing) {
           return null;
         }
@@ -60,23 +60,18 @@ export const accountsRoutes = new Hono()
         let adjustment = null;
         if (diff !== 0) {
           assertAdjustmentAmount(diff);
-          adjustment = await tx.transaction.create({
-            data: {
-              accountId: existing.id,
-              transferToAccountId: null,
-              date: fromDateOnlyString(getJstToday()),
-              type: "adjustment",
-              description: "残高照合",
-              amount: diff,
-            },
+          adjustment = await tx.orm.public.Transaction.create({
+            accountId: existing.id,
+            transferToAccountId: null,
+            date: getJstToday(),
+            type: "adjustment",
+            description: "残高照合",
+            amount: diff,
           });
         }
-        const account = await tx.account.update({
-          where: { id: existing.id },
-          data: {
-            balance: body.actualBalance,
-            lastReconciledAt: new Date(),
-          },
+        const account = await tx.orm.public.Account.where({ id: existing.id }).updateFirst({
+          balance: body.actualBalance,
+          lastReconciledAt: new Date(),
         });
 
         return {
@@ -102,10 +97,11 @@ export const accountsRoutes = new Hono()
         throw new BadRequestError("残高の変更には POST /api/accounts/:id/reconcile を使用してください");
       }
       const body = updatePayloadSchema.parse(payload);
-      const account = await mutateLedger(async (tx) => {
-        const existing = await tx.account.findFirst({
-          where: { id: c.req.param("id"), deletedAt: null },
-        });
+      const account = await mutateLedger(async tx => {
+        const existing = await tx.orm.public.Account.where({
+          id: c.req.param("id"),
+          deletedAt: null,
+        }).first();
         if (!existing) {
           return null;
         }
@@ -114,16 +110,13 @@ export const accountsRoutes = new Hono()
           await assertRecurringTransferCurrency(tx, existing.id, body.currencyCode);
         }
 
-        return tx.account.update({
-          where: { id: existing.id },
-          data: {
-            ...body,
-            exchangeRateUpdatedAt:
-              body.currencyCode !== existing.currencyCode ||
-              body.exchangeRateToJpy !== existing.exchangeRateToJpy
-                ? new Date()
-                : undefined,
-          },
+        return tx.orm.public.Account.where({ id: existing.id }).updateFirst({
+          ...body,
+          exchangeRateUpdatedAt:
+            body.currencyCode !== existing.currencyCode ||
+            body.exchangeRateToJpy !== existing.exchangeRateToJpy
+              ? new Date()
+              : undefined,
         });
       });
       if (!account) {
@@ -136,17 +129,15 @@ export const accountsRoutes = new Hono()
     }
   })
   .delete("/:id", async (c) => {
-    const existing = await prisma.account.findFirst({
-      where: { id: c.req.param("id"), deletedAt: null },
-    });
+    const existing = await prisma.orm.public.Account.where({
+      id: c.req.param("id"),
+      deletedAt: null,
+    }).first();
     if (!existing) {
       return notFound(c, "Account not found");
     }
 
-    await prisma.account.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
-    });
+    await prisma.orm.public.Account.where({ id: existing.id }).updateFirst({ deletedAt: new Date() });
 
     return c.body(null, 204);
   });

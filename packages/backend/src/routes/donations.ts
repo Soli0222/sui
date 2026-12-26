@@ -2,7 +2,6 @@ import { createPayloadSchema, updatePayloadSchema } from "../schemas/donations";
 import type { Donation as DbDonation } from "@sui/db";
 import { Hono } from "hono";
 import { z } from "zod";
-import { fromDateOnlyString, toDateOnlyString } from "../lib/dates";
 import { prisma } from "../lib/db";
 import { badRequest, handleRouteError, notFound } from "../lib/http";
 
@@ -23,7 +22,7 @@ function serializeDonation(record: DbDonation) {
     recipient: record.recipient,
     amount: record.amount,
     memo: record.memo,
-    donatedOn: toDateOnlyString(record.donatedOn),
+    donatedOn: record.donatedOn,
     deletedAt: record.deletedAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
@@ -35,7 +34,7 @@ function buildCreateData(body: z.infer<typeof createPayloadSchema>) {
     recipient: body.recipient,
     amount: body.amount,
     memo: body.memo,
-    donatedOn: fromDateOnlyString(body.donatedOn),
+    donatedOn: body.donatedOn,
   };
 }
 
@@ -52,7 +51,7 @@ function buildUpdateData(body: z.infer<typeof updatePayloadSchema>) {
     data.memo = body.memo;
   }
   if (body.donatedOn !== undefined) {
-    data.donatedOn = fromDateOnlyString(body.donatedOn);
+    data.donatedOn = body.donatedOn;
   }
 
   return data;
@@ -63,7 +62,7 @@ export const donationsRoutes = new Hono()
     try {
       const year = c.req.query("year");
 
-      const where: { deletedAt: null; donatedOn?: { gte: Date; lt: Date } } = { deletedAt: null };
+      let query = prisma.orm.public.Donation.where({ deletedAt: null });
 
       if (year !== undefined) {
         const yearNumber = parseYearQuery(year);
@@ -73,16 +72,10 @@ export const donationsRoutes = new Hono()
 
         const startDate = `${String(yearNumber).padStart(4, "0")}-01-01`;
         const endDate = `${String(yearNumber + 1).padStart(4, "0")}-01-01`;
-        where.donatedOn = {
-          gte: fromDateOnlyString(startDate),
-          lt: fromDateOnlyString(endDate),
-        };
+        query = query.where(row => row.donatedOn.gte(startDate)).where(row => row.donatedOn.lt(endDate));
       }
 
-      const records = await prisma.donation.findMany({
-        where,
-        orderBy: [{ donatedOn: "desc" }],
-      });
+      const records = await query.orderBy(row => row.donatedOn.desc()).all();
 
       return c.json(records.map(serializeDonation));
     } catch (error) {
@@ -92,9 +85,7 @@ export const donationsRoutes = new Hono()
   .post("/", async (c) => {
     try {
       const body = createPayloadSchema.parse(await c.req.json());
-      const record = await prisma.donation.create({
-        data: buildCreateData(body),
-      });
+      const record = await prisma.orm.public.Donation.create(buildCreateData(body));
       return c.json(serializeDonation(record), 201);
     } catch (error) {
       return handleRouteError(c, error);
@@ -104,17 +95,18 @@ export const donationsRoutes = new Hono()
     try {
       const body = updatePayloadSchema.parse(await c.req.json());
 
-      const existing = await prisma.donation.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const existing = await prisma.orm.public.Donation.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!existing) {
         return notFound(c, "Donation not found");
       }
 
-      const record = await prisma.donation.update({
-        where: { id: existing.id },
-        data: buildUpdateData(body),
-      });
+      const record = await prisma.orm.public.Donation.where({ id: existing.id }).updateFirst(
+        buildUpdateData(body),
+      );
+      if (!record) return notFound(c, "Donation not found");
       return c.json(serializeDonation(record));
     } catch (error) {
       return handleRouteError(c, error);
@@ -122,17 +114,15 @@ export const donationsRoutes = new Hono()
   })
   .delete("/:id", async (c) => {
     try {
-      const existing = await prisma.donation.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const existing = await prisma.orm.public.Donation.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!existing) {
         return notFound(c, "Donation not found");
       }
 
-      await prisma.donation.update({
-        where: { id: existing.id },
-        data: { deletedAt: new Date() },
-      });
+      await prisma.orm.public.Donation.where({ id: existing.id }).updateFirst({ deletedAt: new Date() });
 
       return c.body(null, 204);
     } catch (error) {

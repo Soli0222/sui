@@ -1,22 +1,21 @@
-import type { Prisma, PrismaClient, TransactionType } from "./generated/prisma/client.mts";
+import { toDateOnlyString } from "@sui/shared";
+import type { Account, TransactionClient, PrismaClient, TransactionType } from "./index";
 
-export type TestPrisma = PrismaClient | Prisma.TransactionClient;
+export type TestPrisma = PrismaClient | TransactionClient;
 
 export async function createAccount(
   prisma: TestPrisma,
-  data: Partial<Prisma.AccountCreateInput> & Pick<Prisma.AccountCreateInput, "name">,
+  data: Partial<Account> & Pick<Account, "name">,
 ) {
-  return prisma.account.create({
-    data: {
-      name: data.name,
-      balance: data.balance ?? 0,
-      balanceOffset: data.balanceOffset ?? 0,
-      currencyCode: data.currencyCode ?? "JPY",
-      exchangeRateToJpy: data.exchangeRateToJpy ?? 1,
-      exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
-      sortOrder: data.sortOrder ?? 0,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.Account.create({
+    name: data.name,
+    balance: data.balance ?? 0,
+    balanceOffset: data.balanceOffset ?? 0,
+    currencyCode: data.currencyCode ?? "JPY",
+    exchangeRateToJpy: data.exchangeRateToJpy ?? 1,
+    exchangeRateUpdatedAt: data.exchangeRateUpdatedAt,
+    sortOrder: data.sortOrder ?? 0,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -40,24 +39,22 @@ export async function createRecurringItem(
     deletedAt?: Date | null;
   },
 ) {
-  return prisma.recurringItem.create({
-    data: {
-      name: data.name,
-      type: data.type ?? "expense",
-      amount: data.amount ?? 0,
-      recurrence: data.recurrence ?? "monthly",
-      interval: data.interval ?? 1,
-      dayOfMonth: data.recurrence === "weekly" ? null : (data.dayOfMonth !== undefined ? data.dayOfMonth : 1),
-      dayOfWeek: data.recurrence === "weekly" ? (data.dayOfWeek ?? 0) : null,
-      startDate: data.startDate ?? null,
-      endDate: data.endDate ?? null,
-      dateShiftPolicy: data.dateShiftPolicy ?? "none",
-      accountId: data.accountId,
-      transferToAccountId: data.transferToAccountId ?? null,
-      enabled: data.enabled ?? true,
-      sortOrder: data.sortOrder ?? 0,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.RecurringItem.create({
+    name: data.name,
+    type: data.type ?? "expense",
+    amount: data.amount ?? 0,
+    recurrence: data.recurrence ?? "monthly",
+    interval: data.interval ?? 1,
+    dayOfMonth: data.recurrence === "weekly" ? null : data.dayOfMonth !== undefined ? data.dayOfMonth : 1,
+    dayOfWeek: data.recurrence === "weekly" ? (data.dayOfWeek ?? 0) : null,
+    startDate: toDateOnlyString(data.startDate),
+    endDate: toDateOnlyString(data.endDate),
+    dateShiftPolicy: data.dateShiftPolicy ?? "none",
+    accountId: data.accountId,
+    transferToAccountId: data.transferToAccountId ?? null,
+    enabled: data.enabled ?? true,
+    sortOrder: data.sortOrder ?? 0,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -82,18 +79,18 @@ export async function createCreditCard(
     startMonth: data.assumptionStartMonth ?? null,
     endMonth: data.assumptionEndMonth ?? null,
   }];
-  return prisma.creditCard.create({
-    data: {
-      name: data.name,
-      accountId: data.accountId,
-      settlementDay: data.settlementDay ?? null,
-      closingDay: data.closingDay ?? null,
-      assumptionAmount: periods[0]?.amount ?? 0,
-      assumptions: { create: periods.map((period, sortOrder) => ({ ...period, sortOrder })) },
-      dateShiftPolicy: data.dateShiftPolicy ?? "none",
-      sortOrder: data.sortOrder ?? 0,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.CreditCard.create({
+    name: data.name,
+    accountId: data.accountId,
+    settlementDay: data.settlementDay ?? null,
+    closingDay: data.closingDay ?? null,
+    assumptionAmount: periods[0]?.amount ?? 0,
+    ...(periods.length
+      ? { assumptions: rows => rows.create(periods.map((period, sortOrder) => ({ ...period, sortOrder }))) }
+      : {}),
+    dateShiftPolicy: data.dateShiftPolicy ?? "none",
+    sortOrder: data.sortOrder ?? 0,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -117,22 +114,20 @@ export async function createSubscription(
   const recurrence = data.recurrence ?? "monthly";
   const interval = data.interval ?? 1;
   const currencyCode = data.currencyCode ?? "JPY";
-  return prisma.subscription.create({
-    data: {
-      name: data.name,
-      amount: data.amount ?? 0,
-      currencyCode,
-      exchangeRateToJpy: currencyCode === "JPY" ? 1 : (data.exchangeRateToJpy ?? 1),
-      exchangeRateUpdatedAt: data.exchangeRateToJpy != null ? new Date() : undefined,
-      recurrence,
-      interval,
-      startDate: data.startDate ?? new Date("2026-01-01T00:00:00.000Z"),
-      dayOfMonth: recurrence === "weekly" ? null : (data.dayOfMonth !== undefined ? data.dayOfMonth : 1),
-      dayOfWeek: recurrence === "weekly" ? (data.dayOfWeek ?? 0) : null,
-      endDate: data.endDate ?? null,
-      paymentSource: data.paymentSource ?? null,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.Subscription.create({
+    name: data.name,
+    amount: data.amount ?? 0,
+    currencyCode,
+    exchangeRateToJpy: currencyCode === "JPY" ? 1 : (data.exchangeRateToJpy ?? 1),
+    exchangeRateUpdatedAt: data.exchangeRateToJpy != null ? new Date() : undefined,
+    recurrence,
+    interval,
+    startDate: toDateOnlyString(data.startDate) ?? "2026-01-01",
+    dayOfMonth: recurrence === "weekly" ? null : data.dayOfMonth !== undefined ? data.dayOfMonth : 1,
+    dayOfWeek: recurrence === "weekly" ? (data.dayOfWeek ?? 0) : null,
+    endDate: toDateOnlyString(data.endDate),
+    paymentSource: data.paymentSource ?? null,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -167,35 +162,33 @@ export async function createSalaryRecord(
     deletedAt?: Date | null;
   },
 ) {
-  return prisma.salaryRecord.create({
-    data: {
-      paidOn: data.paidOn ?? new Date("2026-01-01T00:00:00.000Z"),
-      kind: data.kind ?? "salary",
-      name: data.name ?? null,
-      grossAmount: data.grossAmount ?? 0,
-      baseSalary: data.baseSalary ?? 0,
-      fixedOvertimeAllowance: data.fixedOvertimeAllowance ?? 0,
-      overtimeAllowance: data.overtimeAllowance ?? 0,
-      commutingAllowance: data.commutingAllowance ?? 0,
-      employeeStockIncentivePaid: data.employeeStockIncentivePaid ?? 0,
-      holidayWorkAllowance: data.holidayWorkAllowance ?? 0,
-      onCallAllowance: data.onCallAllowance ?? 0,
-      remoteWorkAllowance: data.remoteWorkAllowance ?? 0,
-      selectBenefitPayment: data.selectBenefitPayment ?? 0,
-      otherEarnings: data.otherEarnings ?? 0,
-      healthInsurance: data.healthInsurance ?? 0,
-      pensionInsurance: data.pensionInsurance ?? 0,
-      employmentInsurance: data.employmentInsurance ?? 0,
-      childcareSupportLevy: data.childcareSupportLevy ?? 0,
-      incomeTax: data.incomeTax ?? 0,
-      residentTax: data.residentTax ?? 0,
-      yearEndTaxAdjustment: data.yearEndTaxAdjustment ?? 0,
-      employeeStockContribution: data.employeeStockContribution ?? 0,
-      employeeStockIncentive: data.employeeStockIncentive ?? 0,
-      dcMatchingContribution: data.dcMatchingContribution ?? 0,
-      otherDeductions: data.otherDeductions ?? 0,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.SalaryRecord.create({
+    paidOn: toDateOnlyString(data.paidOn) ?? "2026-01-01",
+    kind: data.kind ?? "salary",
+    name: data.name ?? null,
+    grossAmount: data.grossAmount ?? 0,
+    baseSalary: data.baseSalary ?? 0,
+    fixedOvertimeAllowance: data.fixedOvertimeAllowance ?? 0,
+    overtimeAllowance: data.overtimeAllowance ?? 0,
+    commutingAllowance: data.commutingAllowance ?? 0,
+    employeeStockIncentivePaid: data.employeeStockIncentivePaid ?? 0,
+    holidayWorkAllowance: data.holidayWorkAllowance ?? 0,
+    onCallAllowance: data.onCallAllowance ?? 0,
+    remoteWorkAllowance: data.remoteWorkAllowance ?? 0,
+    selectBenefitPayment: data.selectBenefitPayment ?? 0,
+    otherEarnings: data.otherEarnings ?? 0,
+    healthInsurance: data.healthInsurance ?? 0,
+    pensionInsurance: data.pensionInsurance ?? 0,
+    employmentInsurance: data.employmentInsurance ?? 0,
+    childcareSupportLevy: data.childcareSupportLevy ?? 0,
+    incomeTax: data.incomeTax ?? 0,
+    residentTax: data.residentTax ?? 0,
+    yearEndTaxAdjustment: data.yearEndTaxAdjustment ?? 0,
+    employeeStockContribution: data.employeeStockContribution ?? 0,
+    employeeStockIncentive: data.employeeStockIncentive ?? 0,
+    dcMatchingContribution: data.dcMatchingContribution ?? 0,
+    otherDeductions: data.otherDeductions ?? 0,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -209,14 +202,12 @@ export async function createDonation(
     deletedAt?: Date | null;
   },
 ) {
-  return prisma.donation.create({
-    data: {
-      recipient: data.recipient ?? "Recipient",
-      amount: data.amount ?? 1000,
-      memo: data.memo ?? null,
-      donatedOn: data.donatedOn ?? new Date("2026-01-01T00:00:00.000Z"),
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.Donation.create({
+    recipient: data.recipient ?? "Recipient",
+    amount: data.amount ?? 1000,
+    memo: data.memo ?? null,
+    donatedOn: toDateOnlyString(data.donatedOn) ?? "2026-01-01",
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -228,27 +219,22 @@ export async function createBilling(
     items?: Array<{ creditCardId: string; amount: number }>;
   },
 ) {
-  const billing = await prisma.creditCardBilling.create({
-    data: {
-      yearMonth: data.yearMonth,
-      settlementDate: data.settlementDate ?? null,
-    },
+  const billing = await prisma.orm.public.CreditCardBilling.create({
+    yearMonth: data.yearMonth,
+    settlementDate: toDateOnlyString(data.settlementDate),
   });
 
   if (data.items?.length) {
-    await prisma.creditCardItem.createMany({
-      data: data.items.map((item) => ({
+    await prisma.orm.public.CreditCardItem.createAndCount(
+      data.items.map(item => ({
         billingId: billing.id,
         creditCardId: item.creditCardId,
         amount: item.amount,
       })),
-    });
+    );
   }
 
-  return prisma.creditCardBilling.findUniqueOrThrow({
-    where: { id: billing.id },
-    include: { items: true },
-  });
+  return prisma.orm.public.CreditCardBilling.where({ id: billing.id }).include("items").firstOrThrow();
 }
 
 export async function createLoan(
@@ -264,17 +250,15 @@ export async function createLoan(
     deletedAt?: Date | null;
   },
 ) {
-  return prisma.loan.create({
-    data: {
-      name: data.name,
-      totalAmount: data.totalAmount ?? 1000,
-      paymentCount: data.paymentCount ?? 1,
-      startDate: data.startDate ?? new Date("2026-01-01T00:00:00.000Z"),
-      dateShiftPolicy: data.dateShiftPolicy ?? "none",
-      paymentMethod: data.paymentMethod ?? "account_withdrawal",
-      accountId: data.paymentMethod === "credit_card" ? null : data.accountId,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.Loan.create({
+    name: data.name,
+    totalAmount: data.totalAmount ?? 1000,
+    paymentCount: data.paymentCount ?? 1,
+    startDate: toDateOnlyString(data.startDate) ?? "2026-01-01",
+    dateShiftPolicy: data.dateShiftPolicy ?? "none",
+    paymentMethod: data.paymentMethod ?? "account_withdrawal",
+    accountId: data.paymentMethod === "credit_card" ? null : data.accountId,
+    deletedAt: data.deletedAt ?? null,
   });
 }
 
@@ -291,16 +275,14 @@ export async function createTransaction(
     deletedAt?: Date | null;
   },
 ) {
-  return prisma.transaction.create({
-    data: {
-      accountId: data.accountId,
-      transferToAccountId: data.transferToAccountId,
-      forecastEventId: data.forecastEventId ?? null,
-      date: data.date ?? new Date("2026-03-14T00:00:00.000Z"),
-      type: data.type ?? "expense",
-      description: data.description ?? "Test transaction",
-      amount: data.amount ?? 1000,
-      deletedAt: data.deletedAt ?? null,
-    },
+  return prisma.orm.public.Transaction.create({
+    accountId: data.accountId,
+    transferToAccountId: data.transferToAccountId,
+    forecastEventId: data.forecastEventId ?? null,
+    date: toDateOnlyString(data.date) ?? "2026-03-14",
+    type: data.type ?? "expense",
+    description: data.description ?? "Test transaction",
+    amount: data.amount ?? 1000,
+    deletedAt: data.deletedAt ?? null,
   });
 }

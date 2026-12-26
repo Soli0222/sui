@@ -78,7 +78,7 @@ make test-e2e E2E_ARGS='--grep "edits an account"'
 
 ランナーは実行全体に一つのslotを確保し、次を準備する。
 
-1. slot専用のPostgreSQLコンテナを起動し、Prisma生成とマイグレーションを一度実行する。
+1. slot専用のPostgreSQLコンテナを起動し、Prisma 契約の生成とマイグレーションを一度実行する。
 2. フロントを一度ビルドし、実行ごとの`test-results/<runId>/frontend`に置く。
 3. 各workerがマイグレーション済みの`sui_test`をテンプレートとして専用DBを複製する。テンプレートDBには接続を残さない。
 4. 各workerが実際のbackendエントリーポイントを起動し、静的フロントとAPIを同じoriginで配信する。APIとmock IdPのポートはOSが割り当てる。

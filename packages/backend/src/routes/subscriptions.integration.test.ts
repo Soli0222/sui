@@ -96,10 +96,8 @@ describe("subscriptions routes", () => {
     expect(response.status).toBe(201);
     expect(created.paymentSource).toBe("Visa Gold");
 
-    const saved = await testPrisma.subscription.findUniqueOrThrow({
-      where: { id: created.id },
-    });
-    expect(saved.startDate.toISOString().slice(0, 10)).toBe("2026-03-05");
+    const saved = await testPrisma.orm.public.Subscription.where({ id: created.id }).firstOrThrow();
+    expect(saved.startDate).toBe("2026-03-05");
     expect(saved.paymentSource).toBe("Visa Gold");
   });
 
@@ -172,9 +170,7 @@ describe("subscriptions routes", () => {
     const remove = await client.delete(`/api/subscriptions/${subscription.id}`);
     expect(remove.status).toBe(204);
 
-    const deleted = await testPrisma.subscription.findUniqueOrThrow({
-      where: { id: subscription.id },
-    });
+    const deleted = await testPrisma.orm.public.Subscription.where({ id: subscription.id }).firstOrThrow();
     expect(deleted.deletedAt).not.toBeNull();
   });
 

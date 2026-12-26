@@ -27,7 +27,10 @@ RUN pnpm deploy --legacy --filter @sui/backend --prod /deploy \
     && mkdir -p /deploy/dist \
     && cp -r packages/backend/dist/. /deploy/dist/
 COPY packages/db/prisma /deploy/prisma
-COPY packages/db/prisma.config.ts /deploy/prisma.config.ts
+COPY packages/db/migrations /deploy/migrations
+COPY packages/db/scripts/migrate.mjs /deploy/scripts/
+COPY packages/db/prisma.config.ts packages/db/prisma7.config.ts /deploy/
+RUN cp packages/db/prisma/contract.json /deploy/prisma/
 
 FROM deps AS frontend-build
 COPY packages/shared/src packages/shared/src
@@ -46,4 +49,4 @@ RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists
 COPY --from=backend-build /deploy /app
 COPY --from=frontend-build /app/packages/frontend/dist /app/frontend-dist
 
-CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy --schema prisma/schema.prisma && node dist/index.js"]
+CMD ["sh", "-c", "node scripts/migrate.mjs && exec node dist/index.js"]

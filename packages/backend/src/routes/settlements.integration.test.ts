@@ -13,26 +13,22 @@ function postSettlement(payload: CreateSettlementPayload | JsonBody) {
 }
 
 async function createPerson(name: string) {
-  return testPrisma.person.create({ data: { name, sortOrder: 0 } });
+  return testPrisma.orm.public.Person.create({ name, sortOrder: 0 });
 }
 
 async function createSplitWithShare(personId: string, total: number, shareAmount: number) {
-  const split = await testPrisma.transactionSplit.create({
-    data: {
-      date: new Date("2026-07-25"),
-      description: "Test split",
-      memo: null,
-      amount: total,
-      method: "amount",
-      ownRatio: null,
-      shares: {
-        create: {
-          personId,
-          amount: shareAmount,
-        },
-      },
-    },
-    include: { shares: true },
+  const split = await testPrisma.orm.public.TransactionSplit.include("shares").create({
+    date: "2026-07-25",
+    description: "Test split",
+    memo: null,
+    amount: total,
+    method: "amount",
+    ownRatio: null,
+    shares: rows =>
+      rows.create({
+        personId,
+        amount: shareAmount,
+      }),
   });
   return split.shares[0];
 }
@@ -229,10 +225,9 @@ describe("settlements routes", () => {
     });
     expect(overResponse.status).toBe(400);
 
-    const extraShareAfter = await testPrisma.splitShare.findUniqueOrThrow({
-      where: { id: extraShare.id },
-      include: { allocations: true },
-    });
+    const extraShareAfter = await testPrisma.orm.public.SplitShare.where({ id: extraShare.id })
+      .include("allocations")
+      .firstOrThrow();
     expect(extraShareAfter.allocations).toHaveLength(0);
   });
 

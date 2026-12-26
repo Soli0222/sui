@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@sui/db";
+import type { PrismaClient, TransactionClient } from "@sui/db";
 import {
   DASHBOARD_PERIOD_PRESETS,
   DEFAULT_SETTINGS,
@@ -13,7 +13,7 @@ const UI_SETTING_KEYS = [
   "ui_transactions_default_period",
 ] as const;
 
-type SettingsReader = PrismaClient | Prisma.TransactionClient;
+type SettingsReader = PrismaClient | TransactionClient;
 type UiSettingsPatch = Partial<UiSettingsResponse>;
 
 function isDashboardPeriodPreset(value: string | undefined): value is DashboardPeriodPreset {
@@ -27,11 +27,10 @@ function isTransactionDefaultPeriodPreset(
 }
 
 export async function getUiSettings(prisma: SettingsReader): Promise<UiSettingsResponse> {
-  const settings = await prisma.setting.findMany({
-    where: { key: { in: [...UI_SETTING_KEYS] } },
-    select: { key: true, value: true },
-  });
-  const values = new Map(settings.map((setting) => [setting.key, setting.value]));
+  const settings = await prisma.orm.public.Setting.where(row => row.key.in([...UI_SETTING_KEYS]))
+    .select("key", "value")
+    .all();
+  const values = new Map<string, string>(settings.map((setting) => [setting.key, setting.value]));
   const dashboardDefaultPeriod = values.get("ui_dashboard_default_period");
   const transactionsDefaultPeriod = values.get("ui_transactions_default_period");
 
@@ -49,10 +48,9 @@ export async function updateUiSettings(
   prisma: PrismaClient,
   patch: UiSettingsPatch,
 ): Promise<UiSettingsResponse> {
-  return prisma.$transaction(async (tx) => {
+  return prisma.transaction(async (tx) => {
     if (patch.dashboardDefaultPeriod !== undefined) {
-      await tx.setting.upsert({
-        where: { key: "ui_dashboard_default_period" },
+      await tx.orm.public.Setting.upsert({
         create: {
           key: "ui_dashboard_default_period",
           value: patch.dashboardDefaultPeriod,
@@ -62,8 +60,7 @@ export async function updateUiSettings(
     }
 
     if (patch.transactionsDefaultPeriod !== undefined) {
-      await tx.setting.upsert({
-        where: { key: "ui_transactions_default_period" },
+      await tx.orm.public.Setting.upsert({
         create: {
           key: "ui_transactions_default_period",
           value: patch.transactionsDefaultPeriod,

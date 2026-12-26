@@ -1,4 +1,4 @@
-import type { PrismaClient, Prisma } from "@sui/db";
+import type { PrismaClient, Shape, Models } from "@sui/db";
 import type { Person, PersonSummaryResponse, SettlementListItem, SplitShareItem } from "@sui/shared";
 import { ConflictError } from "../lib/http";
 import { getShareStatus } from "./splits";
@@ -9,15 +9,11 @@ type PersonCreateInput = {
   sortOrder?: number;
 };
 
-type PrismaPerson = Awaited<ReturnType<PrismaClient["person"]["create"]>>;
+type PrismaPerson = import("@sui/db").Person;
 
-type PrismaShare = Prisma.SplitShareGetPayload<{
-  include: { person: true; allocations: true; split: true };
-}>;
+type PrismaShare = Shape<Models.public_SplitShare, { "+": "person" | "allocations" | "split" }>;
 
-type PrismaSettlement = Prisma.SettlementGetPayload<{
-  include: { person: true; transaction: true; allocations: true };
-}>;
+type PrismaSettlement = Shape<Models.public_Settlement, { "+": "person" | "transaction" | "allocations" }>;
 
 type PersonWithOptionalShares = PrismaPerson & { shares?: PrismaShare[] };
 
@@ -25,29 +21,18 @@ export async function listPeople(
   prisma: PrismaClient,
   { includeDeleted = false }: { includeDeleted?: boolean } = {},
 ): Promise<Person[]> {
-  const people = await prisma.person.findMany({
-    where: includeDeleted ? undefined : { deletedAt: null },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    include: {
-      shares: {
-        include: {
-          person: true,
-          allocations: true,
-          split: true,
-        },
-      },
-    },
-  });
+  const people = await prisma.orm.public.Person.with(q => !includeDeleted && q.where({ deletedAt: null }))
+    .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+    .include("shares", rows => rows.include("person").include("allocations").include("split"))
+    .all();
   return people.map((person) => serializePerson(person));
 }
 
 export async function createPerson(prisma: PrismaClient, input: PersonCreateInput): Promise<Person> {
-  const person = await prisma.person.create({
-    data: {
-      name: input.name,
-      memo: input.memo ?? null,
-      sortOrder: input.sortOrder ?? 0,
-    },
+  const person = await prisma.orm.public.Person.create({
+    name: input.name,
+    memo: input.memo ?? null,
+    sortOrder: input.sortOrder ?? 0,
   });
   return serializePerson(person);
 }
@@ -57,75 +42,63 @@ export async function updatePerson(
   id: string,
   input: PersonCreateInput,
 ): Promise<Person | null> {
-  const existing = await prisma.person.findFirst({
-    where: { id, deletedAt: null },
-  });
+  const existing = await prisma.orm.public.Person.where({ id, deletedAt: null }).first();
   if (!existing) {
     return null;
   }
 
-  const person = await prisma.person.update({
-    where: { id },
-    data: {
-      name: input.name,
-      memo: input.memo ?? null,
-      sortOrder: input.sortOrder ?? 0,
-    },
+  const person = await prisma.orm.public.Person.where({ id }).updateFirst({
+    name: input.name,
+    memo: input.memo ?? null,
+    sortOrder: input.sortOrder ?? 0,
   });
-  return serializePerson(person);
+  return person ? serializePerson(person) : null;
 }
 
 export async function deletePerson(prisma: PrismaClient, id: string): Promise<Person | null> {
-  const existing = await prisma.person.findFirst({
-    where: { id, deletedAt: null },
-    include: {
-      shares: { include: { allocations: true } },
-    },
-  });
+  const existing = await prisma.orm.public.Person.where({ id, deletedAt: null })
+    .include("shares", rows => rows.include("allocations"))
+    .first();
   if (!existing) {
     return null;
   }
 
-  const outstanding = calculateOutstandingForShares(existing.shares as unknown as PrismaShare[]);
+  const outstanding = calculateOutstandingForShares(existing.shares);
   if (outstanding > 0) {
     throw new ConflictError("Cannot delete person with outstanding balance");
   }
 
-  const person = await prisma.person.update({
-    where: { id },
-    data: { deletedAt: new Date() },
-  });
-  return serializePerson(person);
+  const person = await prisma.orm.public.Person.where({ id }).updateFirst({ deletedAt: new Date() });
+  return person ? serializePerson(person) : null;
 }
 
 export async function getPersonSummary(prisma: PrismaClient, id: string): Promise<PersonSummaryResponse | null> {
-  const person = await prisma.person.findUnique({
-    where: { id },
-    include: {
-      shares: {
-        include: {
-          person: true,
-          allocations: true,
-          split: true,
-        },
-        orderBy: { split: { date: "asc" } },
-      },
-      settlements: {
-        include: { person: true, allocations: true, transaction: true },
-        orderBy: { date: "desc" },
-      },
-    },
-  });
+  const person = await prisma.orm.public.Person.where({ id })
+    .include("shares", rows =>
+      rows
+        .orderBy(row => row.split.date.asc())
+        .include("person")
+        .include("allocations")
+        .include("split"),
+    )
+    .include("settlements", rows =>
+      rows
+        .orderBy(row => row.date.desc())
+        .include("person")
+        .include("allocations")
+        .include("transaction"),
+    )
+    .first();
   if (!person) {
     return null;
   }
 
   return {
     person: serializePerson(person),
-    outstandingAmount: { JPY: calculateOutstandingForShares((person.shares as unknown as PrismaShare[]) ?? []) },
-    shares: ((person.shares as unknown as PrismaShare[]) ?? []).map(buildSplitShareItem),
+    outstandingAmount: { JPY: calculateOutstandingForShares(person.shares) },
+    shares: (person.shares).map(buildSplitShareItem),
     settlements: person.settlements.map((settlement) =>
-      buildSettlementListItem(settlement as unknown as PrismaSettlement),
+      buildSettlementListItem(settlement),
     ),
   };
 }
@@ -159,7 +132,7 @@ function buildSplitShareItem(share: PrismaShare): SplitShareItem {
     id: share.id,
     splitId: share.splitId,
     splitDescription: share.split.description,
-    splitDate: share.split.date.toISOString().slice(0, 10),
+    splitDate: share.split.date,
     personId: share.personId,
     personName: share.person.name,
     ratio: share.ratio,
@@ -178,7 +151,7 @@ function buildSettlementListItem(settlement: PrismaSettlement): SettlementListIt
     personName: settlement.person.name,
     transactionId: settlement.transactionId,
     transactionDescription: settlement.transaction?.description ?? null,
-    date: settlement.date.toISOString().slice(0, 10),
+    date: settlement.date,
     note: settlement.note,
     createdAt: settlement.createdAt.toISOString(),
     allocations: settlement.allocations.map((allocation) => ({

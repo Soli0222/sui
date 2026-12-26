@@ -82,9 +82,7 @@ describe("credit cards routes", () => {
 
     expect(create.status).toBe(201);
 
-    const saved = await testPrisma.creditCard.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const saved = await testPrisma.orm.public.CreditCard.where({ id: created.id }).firstOrThrow();
     expect(saved.assumptionAmount).toBe(42000);
     expect(saved.closingDay).toBe(31);
 
@@ -108,9 +106,7 @@ describe("credit cards routes", () => {
     const remove = await client.delete(`/api/credit-cards/${created.id}`);
     expect(remove.status).toBe(204);
 
-    const deleted = await testPrisma.creditCard.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const deleted = await testPrisma.orm.public.CreditCard.where({ id: created.id }).firstOrThrow();
     expect(deleted.deletedAt).not.toBeNull();
   });
 

@@ -1,6 +1,6 @@
 import type { Loan, Transaction } from "@sui/db";
 import { adjustToBusinessDay } from "../lib/business-day";
-import { addMonthsToYearMonth, getCurrentYearMonth, resolveDateFromYearMonth, toDateOnlyString } from "../lib/dates";
+import { addMonthsToYearMonth, getCurrentYearMonth, resolveDateFromYearMonth } from "../lib/dates";
 
 interface LoanTransactionSummary {
   totalPaid: number;
@@ -23,7 +23,7 @@ function parseLoanForecastEventId(forecastEventId: string | null) {
   };
 }
 
-function buildLoanTransactionSummaries(
+export function buildLoanTransactionSummaries(
   transactions: Array<Pick<Transaction, "forecastEventId" | "amount">>,
 ) {
   const summaries = new Map<string, LoanTransactionSummary>();
@@ -66,7 +66,7 @@ export function getLoanSnapshot(
 
 export function buildLoanForecastEvents(
   loan: Loan,
-  transactions: Array<Pick<Transaction, "forecastEventId" | "amount">>,
+  summary: LoanTransactionSummary | undefined,
   today: string,
   forecastMonths: number,
 ) {
@@ -74,11 +74,10 @@ export function buildLoanForecastEvents(
     return [];
   }
 
-  const summary = buildLoanTransactionSummaries(transactions).get(loan.id);
   let remainingBalance = Math.max(loan.totalAmount - (summary?.totalPaid ?? 0), 0);
   let remainingPayments = Math.max(loan.paymentCount - (summary?.paidMonths.size ?? 0), 0);
   const paidMonths = summary?.paidMonths ?? new Set<string>();
-  const startDate = toDateOnlyString(loan.startDate);
+  const startDate = loan.startDate;
 
   if (!startDate || remainingBalance <= 0 || remainingPayments <= 0) {
     return [];

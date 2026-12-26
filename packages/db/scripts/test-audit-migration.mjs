@@ -25,8 +25,9 @@ async function hasTable(name) {
 }
 
 async function migrate(configPath) {
-  const args = ["--filter", "@sui/db", "exec", "prisma", "migrate", "deploy"];
-  if (configPath) args.push("--config", configPath);
+  const args = ["--filter", "@sui/db"];
+  if (configPath) args.push("exec", "prisma7", "migrate", "deploy", "--config", configPath);
+  else args.push("prisma:migrate");
   await execFileAsync("pnpm", args, { cwd: fileURLToPath(new URL("../../../", import.meta.url)) });
 }
 
@@ -36,7 +37,7 @@ try {
   for (const name of names.filter((name) => name !== dropName)) {
     await cp(path.join(migrations, name), path.join(oldMigrations, name), { recursive: true });
   }
-  await writeFile(config, `import { defineConfig } from "prisma/config";\nexport default defineConfig({ schema: ${JSON.stringify(path.join(packageDir, "prisma/schema.prisma"))}, migrations: { path: ${JSON.stringify(oldMigrations)} }, datasource: { url: process.env.DATABASE_URL } });\n`);
+  await writeFile(config, `import { defineConfig } from "@prisma/prisma7/config";\nexport default defineConfig({ schema: ${JSON.stringify(path.join(packageDir, "prisma/schema.prisma"))}, migrations: { path: ${JSON.stringify(oldMigrations)} }, datasource: { url: process.env.DATABASE_URL } });\n`);
   await migrate(config);
   await client.connect();
   assert(await hasTable("audit_logs"));
@@ -58,11 +59,14 @@ try {
   assert.equal(csv.trimEnd().split("\n").length - 1, before.rows[0].count);
   assert(csv.includes("old-request"));
   await migrate();
+  await migrate(); // Restart with an already signed database.
   assert.equal(await hasTable("audit_logs"), false);
   assert.equal((await client.query("SELECT balance FROM accounts WHERE name = 'kept-account'")).rows[0].balance, 1234);
   assert.equal((await client.query("SELECT name FROM api_tokens WHERE token_hash = 'test-hash'")).rows[0].name, "kept-token");
   assert(await hasTable("auth_sessions"));
   assert.equal((await client.query("SELECT count(*)::int AS count FROM _prisma_migrations")).rows[0].count, names.length);
+  // pg_restore --clean only removes objects present in the pre-adoption backup.
+  await client.query("DROP SCHEMA prisma CASCADE");
   await client.end();
   await execFileAsync("pg_restore", ["--dbname", dbUrl, "--clean", "--if-exists", "--no-owner", backup]);
   client = new pg.Client({ connectionString: dbUrl });

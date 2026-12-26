@@ -1,7 +1,7 @@
 import { payloadSchema } from "../schemas/billings";
 import { Hono } from "hono";
 import { prisma } from "../lib/db";
-import { fromDateOnlyString, getCurrentYearMonth, getJstToday, isDateString, isYearMonth, toDateOnlyString } from "../lib/dates";
+import { getCurrentYearMonth, getJstToday, isDateString, isYearMonth } from "../lib/dates";
 import { badRequest, handleRouteError } from "../lib/http";
 import { getBillingMonthOffset, resolveBillingAmount, resolveCreditCardClosingDate } from "../services/billings";
 
@@ -13,14 +13,10 @@ export const billingsRoutes = new Hono()
     }
 
     const [billing, cards] = await Promise.all([
-      prisma.creditCardBilling.findUnique({
-        where: { yearMonth: month },
-        include: { items: true },
-      }),
-      prisma.creditCard.findMany({
-        where: { deletedAt: null },
-        include: { assumptions: { orderBy: { sortOrder: "asc" } } },
-      }),
+      prisma.orm.public.CreditCardBilling.where({ yearMonth: month }).include("items").first(),
+      prisma.orm.public.CreditCard.where({ deletedAt: null })
+        .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+        .all(),
     ]);
 
     const total = billing?.items.reduce((sum, item) => sum + item.amount, 0) ?? 0;
@@ -45,8 +41,8 @@ export const billingsRoutes = new Hono()
 
     return c.json({
       yearMonth: month,
-      settlementDate: billing?.settlementDate ? toDateOnlyString(billing.settlementDate) : null,
-      resolvedSettlementDate: billing?.settlementDate ? toDateOnlyString(billing.settlementDate) : null,
+      settlementDate: billing?.settlementDate ?? null,
+      resolvedSettlementDate: billing?.settlementDate ?? null,
       items:
         billing?.items.map((item) => ({
           creditCardId: item.creditCardId,
@@ -71,44 +67,33 @@ export const billingsRoutes = new Hono()
         return badRequest(c, "settlementDate must be YYYY-MM-DD");
       }
 
-      const billing = await prisma.creditCardBilling.upsert({
-        where: { yearMonth },
-        update: {
-          settlementDate: body.settlementDate ? fromDateOnlyString(body.settlementDate) : null,
-        },
-        create: {
-          yearMonth,
-          settlementDate: body.settlementDate ? fromDateOnlyString(body.settlementDate) : null,
-        },
-      });
-
-      await prisma.$transaction([
-        prisma.creditCardItem.deleteMany({
-          where: { billingId: billing.id },
-        }),
-        ...body.items.map((item) =>
-          prisma.creditCardItem.create({
-            data: {
+      await prisma.transaction(async tx => {
+        const settlementDate = body.settlementDate ?? null;
+        const billing = await tx.orm.public.CreditCardBilling.upsert({
+          conflictOn: ["yearMonth"],
+          create: { yearMonth, settlementDate },
+          update: { settlementDate },
+        });
+        await tx.orm.public.CreditCardItem.where({ billingId: billing.id }).deleteAndCount();
+        if (body.items.length) {
+          await tx.orm.public.CreditCardItem.createAndCount(
+            body.items.map(item => ({
               billingId: billing.id,
               creditCardId: item.creditCardId,
               amount: item.amount,
-            },
-          }),
-        ),
-      ]);
+            })),
+          );
+        }
+      });
 
       const today = getJstToday();
       const currentYearMonth = getCurrentYearMonth(today);
       const monthOffset = getBillingMonthOffset(currentYearMonth, yearMonth);
       const [updated, cards] = await Promise.all([
-        prisma.creditCardBilling.findUniqueOrThrow({
-          where: { yearMonth },
-          include: { items: true },
-        }),
-        prisma.creditCard.findMany({
-          where: { deletedAt: null },
-          include: { assumptions: { orderBy: { sortOrder: "asc" } } },
-        }),
+        prisma.orm.public.CreditCardBilling.where({ yearMonth }).include("items").firstOrThrow(),
+        prisma.orm.public.CreditCard.where({ deletedAt: null })
+          .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+          .all(),
       ]);
       const resolvedItems = cards.map((card) => {
         const closingDate = resolveCreditCardClosingDate({ yearMonth, closingDay: card.closingDay, settlementDay: card.settlementDay });
@@ -124,8 +109,8 @@ export const billingsRoutes = new Hono()
 
       return c.json({
         yearMonth,
-        settlementDate: updated.settlementDate ? toDateOnlyString(updated.settlementDate) : null,
-        resolvedSettlementDate: updated.settlementDate ? toDateOnlyString(updated.settlementDate) : null,
+        settlementDate: updated.settlementDate,
+        resolvedSettlementDate: updated.settlementDate,
         items: updated.items.map((item) => ({
           creditCardId: item.creditCardId,
           amount: item.amount,

@@ -573,9 +573,7 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(201);
 
-    const updated = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updated = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updated.balance).toBe(1500);
   });
 
@@ -596,9 +594,7 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(201);
 
-    const updated = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updated = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updated.balance).toBe(600);
   });
 
@@ -626,8 +622,8 @@ describe("transactions routes", () => {
     expect(response.status).toBe(201);
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(750);
     expect(updatedDestination.balance).toBe(550);
@@ -655,7 +651,9 @@ describe("transactions routes", () => {
       transferToAccountId: destination.id,
     });
 
-    const updatedDestination = await testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } });
+    const updatedDestination = await testPrisma.orm.public.Account.where({
+      id: destination.id,
+    }).firstOrThrow();
     expect(updatedDestination.balance).toBe(550);
   });
 
@@ -681,7 +679,7 @@ describe("transactions routes", () => {
       transferToAccountId: null,
     });
 
-    const updatedSource = await testPrisma.account.findUniqueOrThrow({ where: { id: source.id } });
+    const updatedSource = await testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow();
     expect(updatedSource.balance).toBe(750);
   });
 
@@ -714,8 +712,8 @@ describe("transactions routes", () => {
     });
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(1000);
     expect(updatedDestination.balance).toBe(30000);
@@ -763,9 +761,10 @@ describe("transactions routes", () => {
       description: "Manual adjustment",
       amount: 100,
     });
-    const adjustments = await testPrisma.transaction.findMany({
-      where: { type: "adjustment", deletedAt: null },
-    });
+    const adjustments = await testPrisma.orm.public.Transaction.where({
+      type: "adjustment",
+      deletedAt: null,
+    }).all();
 
     expect(createResponse.status).toBe(400);
     expect(updateResponse.status).toBe(400);
@@ -807,9 +806,7 @@ describe("transactions routes", () => {
       forecastEventId: "forecast-1",
     });
 
-    const updated = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updated = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updated.balance).toBe(650);
   });
 
@@ -843,8 +840,8 @@ describe("transactions routes", () => {
     expect(response.status).toBe(200);
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(1000);
     expect(updatedDestination.balance).toBe(400);
@@ -874,9 +871,7 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(200);
 
-    const updated = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updated = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updated.balance).toBe(700);
   });
 
@@ -916,12 +911,11 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(200);
 
-    const [updatedSource, updatedFirstDestination, updatedSecondDestination] =
-      await Promise.all([
-        testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-        testPrisma.account.findUniqueOrThrow({ where: { id: firstDestination.id } }),
-        testPrisma.account.findUniqueOrThrow({ where: { id: secondDestination.id } }),
-      ]);
+    const [updatedSource, updatedFirstDestination, updatedSecondDestination] = await Promise.all([
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: firstDestination.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: secondDestination.id }).firstOrThrow(),
+    ]);
     expect(updatedSource.balance).toBe(700);
     expect(updatedFirstDestination.balance).toBe(200);
     expect(updatedSecondDestination.balance).toBe(700);
@@ -963,8 +957,8 @@ describe("transactions routes", () => {
     });
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(1000);
     expect(updatedDestination.balance).toBe(500);
@@ -1021,8 +1015,8 @@ describe("transactions routes", () => {
     expect(deleteResponse.status).toBe(204);
 
     const [updatedAccount, deletedAdjustment] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: account.id } }),
-      testPrisma.transaction.findUniqueOrThrow({ where: { id: adjustment.id } }),
+      testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow(),
+      testPrisma.orm.public.Transaction.where({ id: adjustment.id }).firstOrThrow(),
     ]);
     expect(updatedAccount.balance).toBe(1000);
     expect(deletedAdjustment.deletedAt).not.toBeNull();
@@ -1047,8 +1041,8 @@ describe("transactions routes", () => {
     expect(response.status).toBe(204);
 
     const [updatedAccount, deletedTransaction] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: account.id } }),
-      testPrisma.transaction.findUniqueOrThrow({ where: { id: existing.id } }),
+      testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow(),
+      testPrisma.orm.public.Transaction.where({ id: existing.id }).firstOrThrow(),
     ]);
     expect(updatedAccount.balance).toBe(1000);
     expect(deletedTransaction.deletedAt).not.toBeNull();
@@ -1072,9 +1066,7 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(204);
 
-    const updatedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updatedAccount = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updatedAccount.balance).toBe(1000);
   });
 
@@ -1103,8 +1095,8 @@ describe("transactions routes", () => {
     expect(response.status).toBe(204);
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(1000);
     expect(updatedDestination.balance).toBe(500);
@@ -1129,7 +1121,9 @@ describe("transactions routes", () => {
 
     expect(response.status).toBe(204);
 
-    const updatedDestination = await testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } });
+    const updatedDestination = await testPrisma.orm.public.Account.where({
+      id: destination.id,
+    }).firstOrThrow();
     expect(updatedDestination.balance).toBe(500);
   });
 
@@ -1234,8 +1228,8 @@ describe("transactions routes", () => {
     });
 
     const [updatedAccount, stored] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: account.id } }),
-      testPrisma.transaction.findUniqueOrThrow({ where: { id: existing.id } }),
+      testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow(),
+      testPrisma.orm.public.Transaction.where({ id: existing.id }).firstOrThrow(),
     ]);
     expect(updatedAccount.balance).toBe(800);
     expect(stored.deletedAt).toBeNull();
@@ -1283,9 +1277,7 @@ describe("transactions routes", () => {
       balance: 0,
       sortOrder: 2,
     });
-    const person = await testPrisma.person.create({
-      data: { name: "Taro", sortOrder: 0 },
-    });
+    const person = await testPrisma.orm.public.Person.create({ name: "Taro", sortOrder: 0 });
 
     const transfer = await createTransaction(testPrisma, {
       accountId: from.id,
@@ -1294,35 +1286,27 @@ describe("transactions routes", () => {
       amount: 10000,
     });
 
-    const firstSplit = await testPrisma.transactionSplit.create({
-      data: {
-        date: new Date("2026-07-25"),
-        description: "First split",
-        amount: 9000,
-        method: "amount",
-        shares: {
-          create: {
-            personId: person.id,
-            amount: 4000,
-          },
-        },
-      },
-      include: { shares: true },
+    const firstSplit = await testPrisma.orm.public.TransactionSplit.include("shares").create({
+      date: "2026-07-25",
+      description: "First split",
+      amount: 9000,
+      method: "amount",
+      shares: rows =>
+        rows.create({
+          personId: person.id,
+          amount: 4000,
+        }),
     });
-    const secondSplit = await testPrisma.transactionSplit.create({
-      data: {
-        date: new Date("2026-07-26"),
-        description: "Second split",
-        amount: 11000,
-        method: "amount",
-        shares: {
-          create: {
-            personId: person.id,
-            amount: 6000,
-          },
-        },
-      },
-      include: { shares: true },
+    const secondSplit = await testPrisma.orm.public.TransactionSplit.include("shares").create({
+      date: "2026-07-26",
+      description: "Second split",
+      amount: 11000,
+      method: "amount",
+      shares: rows =>
+        rows.create({
+          personId: person.id,
+          amount: 6000,
+        }),
     });
 
     const assertTransfer = async (expected: {
@@ -1351,19 +1335,16 @@ describe("transactions routes", () => {
       settlementRemainingAmount: 10000,
     });
 
-    await testPrisma.settlement.create({
-      data: {
-        kind: "transaction",
-        personId: person.id,
-        transactionId: transfer.id,
-        date: transfer.date,
-        allocations: {
-          create: {
-            shareId: firstSplit.shares[0].id,
-            amount: 4000,
-          },
-        },
-      },
+    await testPrisma.orm.public.Settlement.create({
+      kind: "transaction",
+      personId: person.id,
+      transactionId: transfer.id,
+      date: transfer.date,
+      allocations: rows =>
+        rows.create({
+          shareId: firstSplit.shares[0].id,
+          amount: 4000,
+        }),
     });
 
     await assertTransfer({
@@ -1372,19 +1353,16 @@ describe("transactions routes", () => {
       settlementRemainingAmount: 6000,
     });
 
-    await testPrisma.settlement.create({
-      data: {
-        kind: "transaction",
-        personId: person.id,
-        transactionId: transfer.id,
-        date: transfer.date,
-        allocations: {
-          create: {
-            shareId: secondSplit.shares[0].id,
-            amount: 6000,
-          },
-        },
-      },
+    await testPrisma.orm.public.Settlement.create({
+      kind: "transaction",
+      personId: person.id,
+      transactionId: transfer.id,
+      date: transfer.date,
+      allocations: rows =>
+        rows.create({
+          shareId: secondSplit.shares[0].id,
+          amount: 6000,
+        }),
     });
 
     await assertTransfer({
@@ -1399,14 +1377,23 @@ it("bounds multi-year history without truncating transactions or changing closin
   const count = 5000;
   const account = await createAccount(testPrisma, { name: "Long history", balance: count });
   const epoch = Date.UTC(2000, 0, 1);
-  await testPrisma.transaction.createMany({ data: Array.from({ length: count }, (_, i) => ({
-    accountId: account.id, type: "income" as const, amount: 1,
-    description: `Entry ${i}`, date: new Date(epoch + i * 86400000),
-  })) });
+  await testPrisma.orm.public.Transaction.createAndCount(
+    Array.from({ length: count }, (_, i) => ({
+      accountId: account.id,
+      type: "income" as const,
+      amount: 1,
+      description: `Entry ${i}`,
+      date: new Date(epoch + i * 86400000).toISOString().slice(0, 10),
+    })),
+  );
   const end = new Date(epoch + (count - 1) * 86400000).toISOString().slice(0, 10);
-  const response = await client.get(`/api/transactions/balance-history?accountId=${account.id}&endDate=${end}`);
+  const response = await client.get(
+    `/api/transactions/balance-history?accountId=${account.id}&endDate=${end}`,
+  );
   expect(response.status).toBe(200);
-  const body = await parseJson<{ bucketDays: number; points: Array<{ date: string; balance: number }> }>(response);
+  const body = await parseJson<{ bucketDays: number; points: Array<{ date: string; balance: number }> }>(
+    response,
+  );
   expect(body.bucketDays).toBe(3);
   expect(body.points.length).toBeLessThanOrEqual(2048);
   expect(body.points.at(-1)).toMatchObject({ date: end, balance: count });
@@ -1416,13 +1403,25 @@ it("bounds multi-year history without truncating transactions or changing closin
 });
 
 it("aggregates a busy day and reverses all later transactions with per-entry currency rounding", async () => {
-  const account = await createAccount(testPrisma, { name: "USD", currencyCode: "USD", exchangeRateToJpy: 150, balance: 4000 });
-  await testPrisma.transaction.createMany({ data: Array.from({ length: 4000 }, (_, i) => ({
-    accountId: account.id, type: "income" as const, amount: 1, description: "Cent",
-    date: new Date(i < 3000 ? "2026-01-01" : "2026-02-01"),
-  })) });
+  const account = await createAccount(testPrisma, {
+    name: "USD",
+    currencyCode: "USD",
+    exchangeRateToJpy: 150,
+    balance: 4000,
+  });
+  await testPrisma.orm.public.Transaction.createAndCount(
+    Array.from({ length: 4000 }, (_, i) => ({
+      accountId: account.id,
+      type: "income" as const,
+      amount: 1,
+      description: "Cent",
+      date: i < 3000 ? "2026-01-01" : "2026-02-01",
+    })),
+  );
   const response = await client.get("/api/transactions/balance-history?endDate=2026-01-01");
   expect(response.status).toBe(200);
   const body = await parseJson<{ points: Array<{ balance: number; description: string }> }>(response);
-  expect(body.points).toEqual([expect.objectContaining({ balance: 6000 - 1000 * 2, description: "Cent 他2999件" })]);
+  expect(body.points).toEqual([
+    expect.objectContaining({ balance: 6000 - 1000 * 2, description: "Cent 他2999件" }),
+  ]);
 });

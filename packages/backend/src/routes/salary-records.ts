@@ -2,7 +2,6 @@ import { createPayloadSchema, updatePayloadSchema } from "../schemas/salary-reco
 import type { SalaryRecord as DbSalaryRecord } from "@sui/db";
 import { Hono } from "hono";
 import { z } from "zod";
-import { fromDateOnlyString, toDateOnlyString } from "../lib/dates";
 import { prisma } from "../lib/db";
 import { badRequest, handleRouteError, notFound } from "../lib/http";
 
@@ -87,7 +86,7 @@ function serializeSalaryRecord(record: DbSalaryRecord) {
   return {
     ...derived,
     id: record.id,
-    paidOn: toDateOnlyString(record.paidOn),
+    paidOn: record.paidOn,
     kind: record.kind,
     name: record.name,
     grossAmount: record.grossAmount,
@@ -120,7 +119,7 @@ function serializeSalaryRecord(record: DbSalaryRecord) {
 
 function buildCreateData(body: z.infer<typeof createPayloadSchema>) {
   return {
-    paidOn: fromDateOnlyString(body.paidOn),
+    paidOn: body.paidOn,
     kind: body.kind,
     name: body.name,
     grossAmount: body.grossAmount,
@@ -152,7 +151,7 @@ function buildUpdateData(body: z.infer<typeof updatePayloadSchema>) {
   const data: Partial<Omit<DbSalaryRecord, "id" | "deletedAt" | "createdAt" | "updatedAt">> = {};
 
   if (body.paidOn !== undefined) {
-    data.paidOn = fromDateOnlyString(body.paidOn);
+    data.paidOn = body.paidOn;
   }
   if (body.kind !== undefined) {
     data.kind = body.kind;
@@ -235,7 +234,7 @@ export const salaryRecordsRoutes = new Hono()
     try {
       const year = c.req.query("year");
 
-      const where: { deletedAt: null; paidOn?: { gte: Date; lt: Date } } = { deletedAt: null };
+      let query = prisma.orm.public.SalaryRecord.where({ deletedAt: null });
 
       if (year !== undefined) {
         const yearNumber = parseYearQuery(year);
@@ -245,16 +244,10 @@ export const salaryRecordsRoutes = new Hono()
 
         const startDate = `${String(yearNumber).padStart(4, "0")}-01-01`;
         const endDate = `${String(yearNumber + 1).padStart(4, "0")}-01-01`;
-        where.paidOn = {
-          gte: fromDateOnlyString(startDate),
-          lt: fromDateOnlyString(endDate),
-        };
+        query = query.where(row => row.paidOn.gte(startDate)).where(row => row.paidOn.lt(endDate));
       }
 
-      const records = await prisma.salaryRecord.findMany({
-        where,
-        orderBy: [{ paidOn: "desc" }],
-      });
+      const records = await query.orderBy(row => row.paidOn.desc()).all();
 
       return c.json(records.map(serializeSalaryRecord));
     } catch (error) {
@@ -266,9 +259,10 @@ export const salaryRecordsRoutes = new Hono()
       if (!z.string().uuid().safeParse(c.req.param("id")).success) {
         return notFound(c, "Salary record not found");
       }
-      const record = await prisma.salaryRecord.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const record = await prisma.orm.public.SalaryRecord.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!record) return notFound(c, "Salary record not found");
       return c.json(serializeSalaryRecord(record));
     } catch (error) {
@@ -282,9 +276,7 @@ export const salaryRecordsRoutes = new Hono()
       if (breakdownError) {
         return badRequest(c, breakdownError);
       }
-      const record = await prisma.salaryRecord.create({
-        data: buildCreateData(body),
-      });
+      const record = await prisma.orm.public.SalaryRecord.create(buildCreateData(body));
       return c.json(serializeSalaryRecord(record), 201);
     } catch (error) {
       return handleRouteError(c, error);
@@ -294,9 +286,10 @@ export const salaryRecordsRoutes = new Hono()
     try {
       const body = updatePayloadSchema.parse(await c.req.json());
 
-      const existing = await prisma.salaryRecord.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const existing = await prisma.orm.public.SalaryRecord.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!existing) {
         return notFound(c, "Salary record not found");
       }
@@ -312,10 +305,9 @@ export const salaryRecordsRoutes = new Hono()
         return badRequest(c, breakdownError);
       }
 
-      const record = await prisma.salaryRecord.update({
-        where: { id: existing.id },
-        data,
-      });
+      const record = await prisma.orm.public.SalaryRecord.where({ id: existing.id }).updateFirst(data);
+      if (!record) return notFound(c, "Salary record not found");
+      if (!record) return notFound(c, "Salary record not found");
       return c.json(serializeSalaryRecord(record));
     } catch (error) {
       return handleRouteError(c, error);
@@ -323,17 +315,15 @@ export const salaryRecordsRoutes = new Hono()
   })
   .delete("/:id", async (c) => {
     try {
-      const existing = await prisma.salaryRecord.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const existing = await prisma.orm.public.SalaryRecord.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!existing) {
         return notFound(c, "Salary record not found");
       }
 
-      await prisma.salaryRecord.update({
-        where: { id: existing.id },
-        data: { deletedAt: new Date() },
-      });
+      await prisma.orm.public.SalaryRecord.where({ id: existing.id }).updateFirst({ deletedAt: new Date() });
 
       return c.body(null, 204);
     } catch (error) {

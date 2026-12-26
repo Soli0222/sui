@@ -108,8 +108,8 @@ CIと公開workflowでは、amd64とarm64をそれぞれ対応するrunnerでネ
 CIのGHAキャッシュはscopeをアーキテクチャ別に分ける。
 公開時のキャッシュは共有image workflowが管理し、CIのscopeとは共有しない。
 
-Dockerfileは依存インストール、Prisma生成、backendビルド、frontendビルドを分ける。
-Prisma生成は一度だけ行い、マイグレーションファイルは配布時に追加する。
+Dockerfileは依存インストール、Prisma 契約の生成、backendビルド、frontendビルドを分ける。
+Prisma 契約の生成は一度だけ行い、マイグレーションファイルは配布時に追加する。
 ソースは必要なディレクトリだけCOPYし、ドキュメント・E2E・テスト成果物はビルド入力に含めない。
 frontendだけの変更でもbackendを再ビルドしない構成である。
 

@@ -1,3 +1,4 @@
+import type { PrismaClient } from "@sui/db";
 import {
   DEFAULT_CURRENCY_CODE,
   isSupportedCurrencyCode,
@@ -33,6 +34,27 @@ type ExchangeRateStore = {
   account: ExchangeRateEntityStore;
   subscription: ExchangeRateEntityStore;
 };
+
+export function exchangeRateStore(prisma: PrismaClient): ExchangeRateStore {
+  return {
+    account: {
+      findMany: async ({ where }) =>
+        prisma.orm.public.Account.where({ deletedAt: null })
+          .where(row => row.currencyCode.neq(where.currencyCode.not))
+          .select("currencyCode")
+          .all(),
+      updateMany: ({ where, data }) => prisma.orm.public.Account.where(where).updateAndCount(data),
+    },
+    subscription: {
+      findMany: async ({ where }) =>
+        prisma.orm.public.Subscription.where({ deletedAt: null })
+          .where(row => row.currencyCode.neq(where.currencyCode.not))
+          .select("currencyCode")
+          .all(),
+      updateMany: ({ where, data }) => prisma.orm.public.Subscription.where(where).updateAndCount(data),
+    },
+  };
+}
 
 type FetchExchangeRateOptions = {
   apiBaseUrl?: string;

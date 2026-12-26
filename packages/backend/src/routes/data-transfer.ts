@@ -13,7 +13,7 @@ export const dataTransferRoutes = new Hono()
       const payload: DataExportResponse = {
         formatVersion: FORMAT_VERSION,
         exportedAt: new Date().toISOString(),
-        data: await prisma.$transaction(tx => buildExportData(tx), {isolationLevel: "RepeatableRead"}),
+        data: await prisma.transaction(tx => buildExportData(tx), {isolationLevel: "RepeatableRead"}),
       };
 
       c.header("Content-Disposition", `attachment; filename="sui-export-${new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10).replaceAll("-", "")}.json"`);

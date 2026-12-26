@@ -321,20 +321,21 @@ describe("auth routes", () => {
     const sessionToken = sessionCookies.sui_session;
     expect(sessionToken).toBeDefined();
 
-    await testPrisma.authSession.updateMany({
-      where: { subject: "allowed-sub" },
-      data: { lastUsedAt: new Date(Date.now() - 2 * 60 * 1000) },
+    await testPrisma.orm.public.AuthSession.where({ subject: "allowed-sub" }).updateAndCount({
+      lastUsedAt: new Date(Date.now() - 2 * 60 * 1000),
     });
 
-    const response = await client.get("/api/accounts", { headers: { Cookie: `sui_session=${sessionToken}` } });
+    const response = await client.get("/api/accounts", {
+      headers: { Cookie: `sui_session=${sessionToken}` },
+    });
     expect(response.status).toBe(200);
 
     const setCookies = response.headers.getSetCookie?.() ?? [];
-    const sessionSetCookie = setCookies.find((value) => value.startsWith("sui_session="));
+    const sessionSetCookie = setCookies.find(value => value.startsWith("sui_session="));
     expect(sessionSetCookie).toBeDefined();
     expect(sessionSetCookie).toContain("Max-Age=2592000");
 
-    const session = await testPrisma.authSession.findFirst({ where: { subject: "allowed-sub" } });
+    const session = await testPrisma.orm.public.AuthSession.where({ subject: "allowed-sub" }).first();
     expect(session).not.toBeNull();
     expect(session!.lastUsedAt.getTime()).toBeGreaterThan(Date.now() - 2 * 60 * 1000 + 60 * 1000);
     expect(session!.expiresAt.getTime()).toBeGreaterThanOrEqual(Date.now() + 29 * 24 * 60 * 60 * 1000);
@@ -547,12 +548,14 @@ describe("auth routes", () => {
       const list = await client.get("/api/auth/sessions", { headers: { Cookie: sessionCookie } });
       expect(list.status).toBe(200);
       const sessions = await parseJson<Array<{ id: string }>>(list);
-      expect(sessions.some((s) => s.id === other.id)).toBe(false);
+      expect(sessions.some(s => s.id === other.id)).toBe(false);
 
-      const del = await client.delete(`/api/auth/sessions/${other.id}`, { headers: { Cookie: sessionCookie } });
+      const del = await client.delete(`/api/auth/sessions/${other.id}`, {
+        headers: { Cookie: sessionCookie },
+      });
       expect(del.status).toBe(404);
     } finally {
-      await testPrisma.authSession.deleteMany({ where: { id: other.id } });
+      await testPrisma.orm.public.AuthSession.where({ id: other.id }).deleteAndCount();
     }
   });
 

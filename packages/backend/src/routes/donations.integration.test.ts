@@ -81,13 +81,11 @@ describe("donations routes", () => {
     expect(created.memo).toBe("memo");
     expect(created.donatedOn).toBe("2026-05-10");
 
-    const saved = await testPrisma.donation.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const saved = await testPrisma.orm.public.Donation.where({ id: created.id }).firstOrThrow();
     expect(saved.recipient).toBe("Test City");
     expect(saved.amount).toBe(12345);
     expect(saved.memo).toBe("memo");
-    expect(saved.donatedOn.toISOString().slice(0, 10)).toBe("2026-05-10");
+    expect(saved.donatedOn).toBe("2026-05-10");
   });
 
   it("rejects invalid date and invalid or out-of-range amounts", async () => {
@@ -159,9 +157,7 @@ describe("donations routes", () => {
     expect(updated.memo).toBe("updated");
     expect(updated.donatedOn).toBe("2026-04-15");
 
-    const saved = await testPrisma.donation.findUniqueOrThrow({
-      where: { id: donation.id },
-    });
+    const saved = await testPrisma.orm.public.Donation.where({ id: donation.id }).firstOrThrow();
     expect(saved.amount).toBe(20000);
     expect(saved.memo).toBe("updated");
   });
@@ -197,13 +193,11 @@ describe("donations routes", () => {
     const response = await client.delete(`/api/donations/${donation.id}`);
     expect(response.status).toBe(204);
 
-    const saved = await testPrisma.donation.findUniqueOrThrow({
-      where: { id: donation.id },
-    });
+    const saved = await testPrisma.orm.public.Donation.where({ id: donation.id }).firstOrThrow();
     expect(saved.deletedAt).not.toBeNull();
 
     const list = await client.get("/api/donations");
     const body = await parseJson<Donation[]>(list);
-    expect(body.some((item) => item.id === donation.id)).toBe(false);
+    expect(body.some(item => item.id === donation.id)).toBe(false);
   });
 });

@@ -42,7 +42,7 @@ head -n 2 '<audit-history-path>.csv' # 読み取り可能であることを確�
 
 # マイグレーションと再開
 
-Dockerfile はアプリ起動前に `prisma migrate deploy` を実行する。新コンテナを起動した時点で `audit_logs` が DROP されるので、退避完了前に起動しない。旧アプリと DROP 後の DB を並行稼働させる通常のローリング更新は使わない。
+コンテナは初回の契約署名前に既存の SQL マイグレーションを適用し、起動ごとに `prisma db migrate` と `prisma db verify` を実行する。新コンテナを起動した時点で `audit_logs` が DROP されるので、退避完了前に起動しない。旧アプリと DROP 後の DB を並行稼働させる通常のローリング更新は使わない。
 
 退避を照合したら新イメージを起動し、migration とアプリの起動を確認する。新アプリの stdout と Alloy 経由の収集先で監査イベントを確認してから入口を再開する。旧 `SUI_AUDIT_LOG_RETENTION_DAYS` と Helm `audit.retentionDays` を削除し、`GET /api/audit-logs`、MCP `list_recent_changes`、UI の `/audit-logs` が廃止されたことと、新しい検索先を運用担当へ共有する。
 

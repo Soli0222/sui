@@ -5,8 +5,13 @@ import { buildCreditCardAssumptionSuggestion } from "./credit-card-assumptions";
 function createMockPrisma(
   billings: Array<{ yearMonth: string; items: Array<{ amount: number }> }>,
 ) {
-  const findMany = vi.fn().mockResolvedValue(billings);
-  return { creditCardBilling: { findMany } } as unknown as PrismaClient;
+  const query = {
+    where: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockReturnThis(),
+    include: vi.fn().mockReturnThis(),
+    all: vi.fn().mockResolvedValue(billings),
+  };
+  return { orm: { public: { CreditCardBilling: query } } } as unknown as PrismaClient;
 }
 
 describe("buildCreditCardAssumptionSuggestion", () => {
@@ -50,9 +55,7 @@ describe("buildCreditCardAssumptionSuggestion", () => {
   });
 
   it("returns the single sample as the suggestion", async () => {
-    const prisma = createMockPrisma([
-      { yearMonth: "2026-04", items: [{ amount: 15000 }] },
-    ]);
+    const prisma = createMockPrisma([{ yearMonth: "2026-04", items: [{ amount: 15000 }] }]);
 
     const result = await buildCreditCardAssumptionSuggestion(prisma, {
       creditCardId: "card-1",
@@ -79,8 +82,7 @@ describe("buildCreditCardAssumptionSuggestion", () => {
   });
 
   it("queries the expected range and keeps positive amounts only", async () => {
-    const findMany = vi.fn().mockResolvedValue([]);
-    const prisma = { creditCardBilling: { findMany } } as unknown as PrismaClient;
+    const prisma = createMockPrisma([]);
 
     await buildCreditCardAssumptionSuggestion(prisma, {
       creditCardId: "card-1",
@@ -88,20 +90,20 @@ describe("buildCreditCardAssumptionSuggestion", () => {
       months: 6,
     });
 
-    expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          yearMonth: { gte: "2025-12", lt: "2026-06" },
-          items: { some: { creditCardId: "card-1", amount: { gt: 0 } } },
-        }),
-        include: expect.objectContaining({
-          items: {
-            where: { creditCardId: "card-1", amount: { gt: 0 } },
-            select: { amount: true },
-          },
-        }),
-        orderBy: { yearMonth: "asc" },
-      }),
-    );
+    const query = prisma.orm.public.CreditCardBilling;
+    const yearMonth = { gte: vi.fn(), lt: vi.fn(), asc: vi.fn() };
+    for (const [filter] of vi.mocked(query.where).mock.calls as unknown[][]) {
+      if (typeof filter === "function") filter({ yearMonth });
+    }
+    expect(yearMonth.gte).toHaveBeenCalledWith("2025-12");
+    expect(yearMonth.lt).toHaveBeenCalledWith("2026-06");
+    const items = { where: vi.fn().mockReturnThis(), select: vi.fn() };
+    const [, include] = vi.mocked(query.include).mock.calls[0];
+    expect(query.include).toHaveBeenCalledWith("items", expect.any(Function));
+    if (typeof include === "function") include(items as never);
+    expect(items.where).toHaveBeenCalledWith({ creditCardId: "card-1" });
+    const gt = vi.fn();
+    items.where.mock.calls[1][0]({ amount: { gt } });
+    expect(gt).toHaveBeenCalledWith(0);
   });
 });

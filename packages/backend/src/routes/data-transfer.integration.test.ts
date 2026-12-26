@@ -165,13 +165,11 @@ async function seedBackupDataset() {
     donatedOn: new Date("2026-02-10T00:00:00.000Z"),
     deletedAt: new Date("2026-07-03T00:00:00.000Z"),
   });
-  await testPrisma.furusatoSimulationInput.create({
-    data: {
-      year: 2026,
-      expectedBonusGross: 500000,
-      otherIncome: 100000,
-      otherDeductions: 50000,
-    },
+  await testPrisma.orm.public.FurusatoSimulationInput.create({
+    year: 2026,
+    expectedBonusGross: 500000,
+    otherIncome: 100000,
+    otherDeductions: 50000,
   });
 
   await createLoan(testPrisma, {
@@ -224,10 +222,7 @@ async function seedBackupDataset() {
     deletedAt: new Date("2026-07-03T00:00:00.000Z"),
   });
 
-  await testPrisma.setting.update({
-    where: { key: "forecast_months" },
-    data: { value: "18" },
-  });
+  await testPrisma.orm.public.Setting.where({ key: "forecast_months" }).updateFirst({ value: "18" });
 }
 
 describe("data transfer routes", () => {
@@ -263,32 +258,87 @@ describe("data transfer routes", () => {
 
   it("round-trips recurring amount history and accepts old backups", async () => {
     const account = await createAccount(testPrisma, { name: "Main" });
-    const item = await createRecurringItem(testPrisma, { name: "Rent", accountId: account.id, amount: 80000, startDate: new Date("2026-01-01T00:00:00.000Z") });
-    await testPrisma.recurringItemAmountChange.create({ data: { recurringItemId: item.id, effectiveFrom: new Date("2026-07-01T00:00:00.000Z"), amount: 85000 } });
+    const item = await createRecurringItem(testPrisma, {
+      name: "Rent",
+      accountId: account.id,
+      amount: 80000,
+      startDate: new Date("2026-01-01T00:00:00.000Z"),
+    });
+    await testPrisma.orm.public.RecurringItemAmountChange.create({
+      recurringItemId: item.id,
+      effectiveFrom: "2026-07-01",
+      amount: 85000,
+    });
     const backup = await exportData();
-    expect(backup.data.recurringItems.find((entry) => entry.id === item.id)?.amountChanges).toMatchObject([{ amount: 85000, effectiveFrom: "2026-07-01T00:00:00.000Z" }]);
-    expect((await client.post("/api/import", { formatVersion: 1, mode: "replace", data: backup.data })).status).toBe(200);
+    expect(backup.data.recurringItems.find(entry => entry.id === item.id)?.amountChanges).toMatchObject([
+      { amount: 85000, effectiveFrom: "2026-07-01T00:00:00.000Z" },
+    ]);
+    expect(
+      (await client.post("/api/import", { formatVersion: 1, mode: "replace", data: backup.data })).status,
+    ).toBe(200);
     expect((await exportData()).data.recurringItems).toEqual(backup.data.recurringItems);
-    const oldData = { ...backup.data, recurringItems: backup.data.recurringItems.map((entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== "amountChanges"))) };
-    expect((await client.post("/api/import", { formatVersion: 1, mode: "replace", data: oldData })).status).toBe(200);
-    expect((await exportData()).data.recurringItems.find((entry) => entry.id === item.id)?.amountChanges).toEqual([]);
+    const oldData = {
+      ...backup.data,
+      recurringItems: backup.data.recurringItems.map(entry =>
+        Object.fromEntries(Object.entries(entry).filter(([key]) => key !== "amountChanges")),
+      ),
+    };
+    expect(
+      (await client.post("/api/import", { formatVersion: 1, mode: "replace", data: oldData })).status,
+    ).toBe(200);
+    expect(
+      (await exportData()).data.recurringItems.find(entry => entry.id === item.id)?.amountChanges,
+    ).toEqual([]);
   });
   it("round-trips subscription price changes and accepts old backups without history", async () => {
-    const subscription = await createSubscription(testPrisma, { name: "History", amount: 1000, startDate: new Date("2026-01-01T00:00:00.000Z"), dayOfMonth: 1 });
-    await testPrisma.subscriptionAmountChange.create({ data: { subscriptionId: subscription.id, effectiveFrom: new Date("2026-07-01T00:00:00.000Z"), amount: 1200 } });
+    const subscription = await createSubscription(testPrisma, {
+      name: "History",
+      amount: 1000,
+      startDate: new Date("2026-01-01T00:00:00.000Z"),
+      dayOfMonth: 1,
+    });
+    await testPrisma.orm.public.SubscriptionAmountChange.create({
+      subscriptionId: subscription.id,
+      effectiveFrom: "2026-07-01",
+      amount: 1200,
+    });
     const backup = await exportData();
-    const exported = backup.data.subscriptions.find((item) => item.id === subscription.id);
-    expect(exported?.amountChanges).toMatchObject([{ amount: 1200, effectiveFrom: "2026-07-01T00:00:00.000Z" }]);
-    expect((await client.post("/api/import", { formatVersion: 1, mode: "replace", data: backup.data })).status).toBe(200);
+    const exported = backup.data.subscriptions.find(item => item.id === subscription.id);
+    expect(exported?.amountChanges).toMatchObject([
+      { amount: 1200, effectiveFrom: "2026-07-01T00:00:00.000Z" },
+    ]);
+    expect(
+      (await client.post("/api/import", { formatVersion: 1, mode: "replace", data: backup.data })).status,
+    ).toBe(200);
     expect((await exportData()).data.subscriptions).toEqual(backup.data.subscriptions);
 
-    const badData = { ...backup.data, subscriptions: backup.data.subscriptions.map((item) => ({ ...item, amountChanges: item.amountChanges?.map((change) => ({ ...change, subscriptionId: "11111111-1111-4111-a111-111111111111" })) })) };
-    expect((await client.post("/api/import", { formatVersion: 1, mode: "replace", data: badData })).status).toBe(400);
+    const badData = {
+      ...backup.data,
+      subscriptions: backup.data.subscriptions.map(item => ({
+        ...item,
+        amountChanges: item.amountChanges?.map(change => ({
+          ...change,
+          subscriptionId: "11111111-1111-4111-a111-111111111111",
+        })),
+      })),
+    };
+    expect(
+      (await client.post("/api/import", { formatVersion: 1, mode: "replace", data: badData })).status,
+    ).toBe(400);
     expect((await exportData()).data.subscriptions).toEqual(backup.data.subscriptions);
 
-    const oldData = { ...backup.data, subscriptions: backup.data.subscriptions.map((item) => Object.fromEntries(Object.entries(item).filter(([key]) => key !== "amountChanges"))) };
-    expect((await client.post("/api/import", { formatVersion: 1, mode: "replace", data: oldData })).status).toBe(200);
-    expect((await exportData()).data.subscriptions.find((item) => item.id === subscription.id)?.amountChanges).toEqual([]);
+    const oldData = {
+      ...backup.data,
+      subscriptions: backup.data.subscriptions.map(item =>
+        Object.fromEntries(Object.entries(item).filter(([key]) => key !== "amountChanges")),
+      ),
+    };
+    expect(
+      (await client.post("/api/import", { formatVersion: 1, mode: "replace", data: oldData })).status,
+    ).toBe(200);
+    expect(
+      (await exportData()).data.subscriptions.find(item => item.id === subscription.id)?.amountChanges,
+    ).toEqual([]);
   });
   it("exports all data and restores it with a replace import", async () => {
     vi.setSystemTime(new Date("2026-07-03T15:00:00.000Z"));
@@ -354,6 +404,85 @@ describe("data transfer routes", () => {
 
     const secondExport = await exportData();
     expect(secondExport).toEqual(firstExport);
+  });
+
+  it("restores offset timestamps by their UTC date like Prisma 7", async () => {
+    await seedBackupDataset();
+    const person = await testPrisma.orm.public.Person.create({ name: "Taro", sortOrder: 1 });
+    const split = await testPrisma.orm.public.TransactionSplit.include("shares").create({
+      date: "2026-06-22",
+      description: "Lunch",
+      memo: null,
+      amount: 3000,
+      method: "equal",
+      ownRatio: 1,
+      shares: rows => rows.create({ personId: person.id, amount: 1500 }),
+    });
+    await testPrisma.orm.public.Settlement.create({
+      kind: "offset",
+      personId: person.id,
+      date: "2026-06-23",
+      allocations: rows => rows.create({ shareId: split.shares[0].id, amount: 1000 }),
+    });
+    const backup = await exportData();
+    const offsetData = structuredClone(backup.data);
+    const offsetDateTime = (value: string) => {
+      const nextDay = new Date(value);
+      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+      return `${nextDay.toISOString().slice(0, 10)}T00:30:00+09:00`;
+    };
+    const offsetNullableDateTime = (value: string | null) => value === null ? null : offsetDateTime(value);
+
+    for (const item of offsetData.recurringItems) {
+      item.startDate = offsetNullableDateTime(item.startDate);
+      item.endDate = offsetNullableDateTime(item.endDate);
+    }
+    for (const subscription of offsetData.subscriptions) {
+      subscription.startDate = offsetDateTime(subscription.startDate);
+      subscription.endDate = offsetNullableDateTime(subscription.endDate);
+    }
+    for (const record of offsetData.salaryRecords) record.paidOn = offsetDateTime(record.paidOn);
+    for (const donation of offsetData.donations) donation.donatedOn = offsetDateTime(donation.donatedOn);
+    for (const loan of offsetData.loans) loan.startDate = offsetDateTime(loan.startDate);
+    for (const billing of offsetData.creditCardBillings) billing.settlementDate = offsetNullableDateTime(billing.settlementDate);
+    for (const transaction of offsetData.transactions) transaction.date = offsetDateTime(transaction.date);
+    for (const transactionSplit of offsetData.transactionSplits) transactionSplit.date = offsetDateTime(transactionSplit.date);
+    for (const settlement of offsetData.settlements) settlement.date = offsetDateTime(settlement.date);
+
+    const response = await client.post("/api/import", {
+      formatVersion: 1,
+      mode: "replace",
+      data: offsetData,
+    });
+
+    expect(response.status).toBe(200);
+    expect((await exportData()).data).toEqual(backup.data);
+  });
+
+  it("restores transactions in batches below the PostgreSQL bind parameter limit", async () => {
+    const account = await createAccount(testPrisma, { name: "Bulk import account" });
+    const backup = await exportData();
+    const transactions = Array.from({ length: 7000 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${index.toString(16).padStart(12, "0")}`,
+      accountId: account.id,
+      transferToAccountId: null,
+      forecastEventId: null,
+      date: "2026-06-15T00:00:00.000Z",
+      type: "expense" as const,
+      description: `Bulk transaction ${index}`,
+      amount: 1,
+      deletedAt: null,
+      createdAt: "2026-06-15T00:00:00.000Z",
+    }));
+
+    const response = await client.post("/api/import", {
+      formatVersion: 1,
+      mode: "replace",
+      data: { ...backup.data, transactions },
+    });
+
+    expect(response.status).toBe(200);
+    expect((await exportData()).data.transactions).toHaveLength(transactions.length);
   });
 
   it("imports an older backup without salary earnings breakdown fields", async () => {
