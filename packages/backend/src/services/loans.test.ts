@@ -1,6 +1,6 @@
 import type { Loan } from "@sui/db";
 import { describe, expect, it } from "vitest";
-import { buildLoanForecastEvents, getLoanSnapshot } from "./loans";
+import { buildLoanForecastEvents, buildLoanTransactionSummaries, getLoanSnapshot } from "./loans";
 
 function createLoan(overrides: Partial<Loan> = {}): Loan {
   return {
@@ -42,7 +42,7 @@ describe("buildLoanForecastEvents", () => {
   it("builds evenly distributed forecast events for unpaid months", () => {
     const loan = createLoan();
 
-    expect(buildLoanForecastEvents(loan, [], "2026-01-01", 4)).toEqual([
+    expect(buildLoanForecastEvents(loan, undefined, "2026-01-01", 4)).toEqual([
       {
         id: "loan:loan-1:2026-01",
         date: "2026-01-15",
@@ -70,7 +70,7 @@ describe("buildLoanForecastEvents", () => {
     expect(
       buildLoanForecastEvents(
         loan,
-        [{ forecastEventId: "loan:loan-1:2026-02", amount: 334 }],
+        buildLoanTransactionSummaries([{ forecastEventId: "loan:loan-1:2026-02", amount: 334 }]).get(loan.id),
         "2026-01-01",
         4,
       ),
@@ -97,7 +97,7 @@ describe("buildLoanForecastEvents", () => {
       totalAmount: 500,
     });
 
-    expect(buildLoanForecastEvents(loan, [], "2026-01-01", 4)).toEqual([
+    expect(buildLoanForecastEvents(loan, undefined, "2026-01-01", 4)).toEqual([
       {
         id: "loan:loan-1:2026-03",
         date: "2026-03-15",
@@ -119,11 +119,11 @@ describe("buildLoanForecastEvents", () => {
     expect(
       buildLoanForecastEvents(
         loan,
-        [
+        buildLoanTransactionSummaries([
           { forecastEventId: "loan:loan-1:2026-01", amount: 334 },
           { forecastEventId: "loan:loan-1:2026-02", amount: 333 },
           { forecastEventId: "loan:loan-1:2026-03", amount: 333 },
-        ],
+        ]).get(loan.id),
         "2026-01-01",
         4,
       ),
@@ -136,7 +136,7 @@ describe("buildLoanForecastEvents", () => {
       paymentCount: 3,
     });
 
-    expect(buildLoanForecastEvents(loan, [], "2026-01-01", 4).map((event) => event.amount)).toEqual([
+    expect(buildLoanForecastEvents(loan, undefined, "2026-01-01", 4).map((event) => event.amount)).toEqual([
       334,
       334,
       333,
@@ -150,7 +150,7 @@ describe("buildLoanForecastEvents", () => {
       paymentCount: 2,
     });
 
-    expect(buildLoanForecastEvents(loan, [], "2026-05-01", 2)).toEqual([
+    expect(buildLoanForecastEvents(loan, undefined, "2026-05-01", 2)).toEqual([
       {
         id: "loan:loan-1:2026-05",
         date: "2026-05-03",
@@ -173,7 +173,7 @@ describe("buildLoanForecastEvents", () => {
       paymentCount: 2,
     });
 
-    expect(buildLoanForecastEvents(loan, [], "2026-05-01", 2).map((event) => event.date)).toEqual([
+    expect(buildLoanForecastEvents(loan, undefined, "2026-05-01", 2).map((event) => event.date)).toEqual([
       "2026-05-06",
       "2026-06-05",
     ]);
@@ -185,6 +185,6 @@ describe("buildLoanForecastEvents", () => {
       accountId: null,
     });
 
-    expect(buildLoanForecastEvents(loan, [], "2026-01-01", 4)).toEqual([]);
+    expect(buildLoanForecastEvents(loan, undefined, "2026-01-01", 4)).toEqual([]);
   });
 });

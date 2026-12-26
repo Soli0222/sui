@@ -27,7 +27,7 @@ import { getOccurrenceDatesInMonth, isOneTimeSchedule } from "@sui/shared";
 import { adjustToBusinessDay } from "../lib/business-day";
 import { normalizeCurrencyCode, toJpy } from "../lib/currency";
 import { resolveBillingAmount, resolveCreditCardClosingDate } from "./billings";
-import { buildLoanForecastEvents } from "./loans";
+import { buildLoanForecastEvents, buildLoanTransactionSummaries } from "./loans";
 
 export interface RawForecastEvent {
   id: string;
@@ -47,18 +47,19 @@ export interface RawForecastEvent {
 }
 
 type CurrencyAccount = {
+  id: string;
   currencyCode: string;
   exchangeRateToJpy: number;
 };
 
 export type ForecastRecurringItem = RecurringItem & {
-  account: Account | null;
-  transferToAccount: Account | null;
+  account: CurrencyAccount | null;
+  transferToAccount: CurrencyAccount | null;
   amountChanges?: RecurringItemAmountChange[];
 };
 
 export type ForecastCreditCard = CreditCard & {
-  account: Account | null;
+  account: CurrencyAccount | null;
   assumptions: CreditCardAssumption[];
 };
 
@@ -67,7 +68,7 @@ export type ForecastBilling = CreditCardBilling & {
 };
 
 export type ForecastLoan = Loan & {
-  account: Account | null;
+  account: CurrencyAccount | null;
 };
 
 export interface BuildDashboardCoreInput {
@@ -356,8 +357,9 @@ export function buildDashboardCore({
     }
   }
 
+  const loanSummaries = buildLoanTransactionSummaries(confirmedTransactions);
   for (const loan of loans) {
-    for (const event of buildLoanForecastEvents(loan, confirmedTransactions, today, forecastMonths)) {
+    for (const event of buildLoanForecastEvents(loan, loanSummaries.get(loan.id), today, forecastMonths)) {
       const loanMatch = /^loan:([^:]+):(\d{4}-\d{2})$/.exec(event.id);
       const baseYearMonth = loanMatch ? loanMatch[2] : event.date.slice(0, 7);
       const dateYearMonth = event.date.slice(0, 7);

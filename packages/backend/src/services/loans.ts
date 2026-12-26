@@ -23,7 +23,7 @@ function parseLoanForecastEventId(forecastEventId: string | null) {
   };
 }
 
-function buildLoanTransactionSummaries(
+export function buildLoanTransactionSummaries(
   transactions: Array<Pick<Transaction, "forecastEventId" | "amount">>,
 ) {
   const summaries = new Map<string, LoanTransactionSummary>();
@@ -66,7 +66,7 @@ export function getLoanSnapshot(
 
 export function buildLoanForecastEvents(
   loan: Loan,
-  transactions: Array<Pick<Transaction, "forecastEventId" | "amount">>,
+  summary: LoanTransactionSummary | undefined,
   today: string,
   forecastMonths: number,
 ) {
@@ -74,7 +74,6 @@ export function buildLoanForecastEvents(
     return [];
   }
 
-  const summary = buildLoanTransactionSummaries(transactions).get(loan.id);
   let remainingBalance = Math.max(loan.totalAmount - (summary?.totalPaid ?? 0), 0);
   let remainingPayments = Math.max(loan.paymentCount - (summary?.paidMonths.size ?? 0), 0);
   const paidMonths = summary?.paidMonths ?? new Set<string>();

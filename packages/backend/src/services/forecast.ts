@@ -8,30 +8,32 @@ export { applyEvent, sortEvents } from "./forecast-core";
 
 export type DashboardCoreData = Omit<BuildDashboardCoreInput, "today" | "forecastMonths" | "applyOffset">;
 
-export async function loadDashboardCoreData(prisma: Pick<PrismaClient, "orm">): Promise<DashboardCoreData> {
+export async function loadDashboardCoreData(prisma: PrismaClient): Promise<DashboardCoreData> {
   const [accounts, recurringItems, creditCards, billings, loans, confirmedTransactions] = await Promise.all([
     prisma.orm.public.Account.where({ deletedAt: null })
       .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
       .all(),
     prisma.orm.public.RecurringItem.where({ deletedAt: null, enabled: true })
       .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
-      .include("account")
-      .include("transferToAccount")
+      .include("account", rows => rows.select("id", "currencyCode", "exchangeRateToJpy"))
+      .include("transferToAccount", rows => rows.select("id", "currencyCode", "exchangeRateToJpy"))
       .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
       .all(),
     prisma.orm.public.CreditCard.where({ deletedAt: null })
       .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
-      .include("account")
+      .include("account", rows => rows.select("id", "currencyCode", "exchangeRateToJpy"))
       .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
       .all(),
     prisma.orm.public.CreditCardBilling.include("items").all(),
     prisma.orm.public.Loan.where({ deletedAt: null })
       .orderBy([row => row.startDate.asc(), row => row.createdAt.asc()])
-      .include("account")
+      .include("account", rows => rows.select("id", "currencyCode", "exchangeRateToJpy"))
       .all(),
-    prisma.orm.public.Transaction.where(row => row.forecastEventId.isNotNull())
-      .select("forecastEventId", "amount")
-      .all(),
+    prisma.query(prisma.raw.sql`
+      SELECT forecast_event_id AS "forecastEventId", amount
+      FROM transactions
+      WHERE forecast_event_id IS NOT NULL
+    `.returnsRow({ forecastEventId: "pg/text@1", amount: "pg/int4@1" }).build()).toArray(),
   ]);
 
   return {
