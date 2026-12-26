@@ -31,7 +31,7 @@ import { subscriptionsRoutes } from "./routes/subscriptions";
 import { transactionsRoutes } from "./routes/transactions";
 import { createOAuthMetadataRoutes } from "./routes/oauth-metadata";
 import { prisma } from "./lib/db";
-import { refreshExchangeRatesToJpy } from "./services/exchange-rates";
+import { exchangeRateStore, refreshExchangeRatesToJpy } from "./services/exchange-rates";
 
 const tracer = trace.getTracer("sui-backend");
 
@@ -213,7 +213,7 @@ export function createApp({
   app.use("/api/*", async (c, next) => {
     if (c.req.method === "GET" && c.req.path !== "/api/export") {
       try {
-        await refreshExchangeRatesToJpy(prisma);
+        await refreshExchangeRatesToJpy(exchangeRateStore(prisma));
       } catch (error) {
         logger.warn(
           {

@@ -5,7 +5,8 @@ vi.mock("../lib/db", async () => {
   return { prisma: testPrisma };
 });
 
-vi.mock("../services/exchange-rates", () => ({
+vi.mock("../services/exchange-rates", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../services/exchange-rates")>(),
   refreshExchangeRatesToJpy: vi.fn(),
 }));
 
@@ -21,5 +22,5 @@ afterEach(() => {
 
 afterAll(async () => {
   const { testPrisma } = await import("./db");
-  await testPrisma.$disconnect();
+  await testPrisma.close();
 });

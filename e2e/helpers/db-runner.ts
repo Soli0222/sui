@@ -334,45 +334,39 @@ async function run(command: DbCommand) {
         ),
       );
     case "seedPerson":
-      return prisma.person.create({
-        data: {
-          name: command.payload.name,
-          memo: command.payload.memo ?? null,
-          sortOrder: command.payload.sortOrder ?? 0,
-        },
+      return prisma.orm.public.Person.create({
+        name: command.payload.name,
+        memo: command.payload.memo ?? null,
+        sortOrder: command.payload.sortOrder ?? 0,
       });
     case "seedSplit":
-      return prisma.transactionSplit.create({
-        data: {
-          date: new Date(command.payload.date),
-          description: command.payload.description,
-          amount: command.payload.amount,
-          method: "amount",
-          shares: {
-            create: command.payload.shares.map((share) => ({
+      return prisma.orm.public.TransactionSplit.include("shares").create({
+        date: command.payload.date,
+        description: command.payload.description,
+        amount: command.payload.amount,
+        method: "amount",
+        shares: rows =>
+          rows.create(
+            command.payload.shares.map(share => ({
               personId: share.personId,
               amount: share.amount,
             })),
-          },
-        },
-        include: { shares: true },
+          ),
       });
     case "seedSettlement":
-      return prisma.settlement.create({
-        data: {
-          kind: command.payload.kind,
-          personId: command.payload.personId,
-          transactionId: command.payload.transactionId ?? null,
-          date: new Date(command.payload.date),
-          note: command.payload.note ?? null,
-          allocations: {
-            create: command.payload.allocations.map((allocation) => ({
+      return prisma.orm.public.Settlement.include("allocations").create({
+        kind: command.payload.kind,
+        personId: command.payload.personId,
+        transactionId: command.payload.transactionId ?? null,
+        date: command.payload.date,
+        note: command.payload.note ?? null,
+        allocations: rows =>
+          rows.create(
+            command.payload.allocations.map(allocation => ({
               shareId: allocation.shareId,
               amount: allocation.amount,
             })),
-          },
-        },
-        include: { allocations: true },
+          ),
       });
   }
 }
@@ -397,6 +391,6 @@ rl.on("line", (line) => {
 
 rl.on("close", () => {
   processing = processing.finally(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 });

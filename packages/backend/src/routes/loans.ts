@@ -19,7 +19,7 @@ function buildLoanData(body: z.infer<typeof createPayloadSchema> | z.infer<typeo
     name: body.name,
     totalAmount: body.totalAmount,
     paymentCount: body.paymentCount,
-    startDate: new Date(`${body.startDate}T00:00:00.000Z`),
+    startDate: body.startDate,
     ...(body.dateShiftPolicy !== undefined ? { dateShiftPolicy: body.dateShiftPolicy } : {}),
     ...(body.paymentMethod !== undefined
       ? {
@@ -33,15 +33,14 @@ function buildLoanData(body: z.infer<typeof createPayloadSchema> | z.infer<typeo
 export const loansRoutes = new Hono()
   .get("/", async (c) => {
     const [loans, transactions] = await Promise.all([
-      prisma.loan.findMany({
-        where: { deletedAt: null },
-        include: { account: true },
-        orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.transaction.findMany({
-        where: { forecastEventId: { startsWith: "loan:" }, deletedAt: null },
-        select: { forecastEventId: true, amount: true },
-      }),
+      prisma.orm.public.Loan.where({ deletedAt: null })
+        .orderBy([row => row.startDate.asc(), row => row.createdAt.asc()])
+        .include("account")
+        .all(),
+      prisma.orm.public.Transaction.where({ deletedAt: null })
+        .where(row => row.forecastEventId.like("loan:%"))
+        .select("forecastEventId", "amount")
+        .all(),
     ]);
 
     return c.json(
@@ -62,9 +61,7 @@ export const loansRoutes = new Hono()
         return badRequest(c, paymentSourceError);
       }
 
-      const loan = await prisma.loan.create({
-        data: buildLoanData(body),
-      });
+      const loan = await prisma.orm.public.Loan.create(buildLoanData(body));
       return c.json(loan, 201);
     } catch (error) {
       return handleRouteError(c, error);
@@ -76,9 +73,7 @@ export const loansRoutes = new Hono()
       if (!isDateString(body.startDate)) {
         return badRequest(c, "startDate must be YYYY-MM-DD");
       }
-      const existing = await prisma.loan.findFirst({
-        where: { id: c.req.param("id"), deletedAt: null },
-      });
+      const existing = await prisma.orm.public.Loan.where({ id: c.req.param("id"), deletedAt: null }).first();
       if (!existing) {
         return notFound(c, "Loan not found");
       }
@@ -89,26 +84,20 @@ export const loansRoutes = new Hono()
         return badRequest(c, paymentSourceError);
       }
 
-      const loan = await prisma.loan.update({
-        where: { id: existing.id },
-        data: buildLoanData(effectiveBody),
-      });
+      const loan = await prisma.orm.public.Loan.where({ id: existing.id }).updateFirst(
+        buildLoanData(effectiveBody),
+      );
       return c.json(loan);
     } catch (error) {
       return handleRouteError(c, error);
     }
   })
   .delete("/:id", async (c) => {
-    const existing = await prisma.loan.findFirst({
-      where: { id: c.req.param("id"), deletedAt: null },
-    });
+    const existing = await prisma.orm.public.Loan.where({ id: c.req.param("id"), deletedAt: null }).first();
     if (!existing) {
       return notFound(c, "Loan not found");
     }
 
-    await prisma.loan.update({
-      where: { id: existing.id },
-      data: { deletedAt: new Date() },
-    });
+    await prisma.orm.public.Loan.where({ id: existing.id }).updateFirst({ deletedAt: new Date() });
     return c.body(null, 204);
   });

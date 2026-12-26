@@ -28,9 +28,24 @@ describe("recurring items routes", () => {
 
   it("rejects amount changes for one-time items and deleted parents", async () => {
     const account = await createAccount(testPrisma, { name: "Main" });
-    const oneTime = await createRecurringItem(testPrisma, { name: "Bonus", accountId: account.id, startDate: new Date("2026-09-15T00:00:00.000Z"), endDate: new Date("2026-09-15T00:00:00.000Z"), dayOfMonth: 15 });
-    expect((await client.post(`/api/recurring-items/${oneTime.id}/amount-changes`, { effectiveFrom: "2026-10-01", amount: 100 })).status).toBe(400);
-    await testPrisma.recurringItem.update({ where: { id: oneTime.id }, data: { deletedAt: new Date() } });
+    const oneTime = await createRecurringItem(testPrisma, {
+      name: "Bonus",
+      accountId: account.id,
+      startDate: new Date("2026-09-15T00:00:00.000Z"),
+      endDate: new Date("2026-09-15T00:00:00.000Z"),
+      dayOfMonth: 15,
+    });
+    expect(
+      (
+        await client.post(`/api/recurring-items/${oneTime.id}/amount-changes`, {
+          effectiveFrom: "2026-10-01",
+          amount: 100,
+        })
+      ).status,
+    ).toBe(400);
+    await testPrisma.orm.public.RecurringItem.where({ id: oneTime.id }).updateFirst({
+      deletedAt: new Date(),
+    });
     expect((await client.get(`/api/recurring-items/${oneTime.id}/amount-changes`)).status).toBe(404);
   });
   it("returns non-deleted items ordered by sortOrder", async () => {
@@ -91,9 +106,7 @@ describe("recurring items routes", () => {
     expect(expense.status).toBe(201);
 
     const createdIncome = await parseJson<{ id: string }>(income);
-    const saved = await testPrisma.recurringItem.findUniqueOrThrow({
-      where: { id: createdIncome.id },
-    });
+    const saved = await testPrisma.orm.public.RecurringItem.where({ id: createdIncome.id }).firstOrThrow();
     expect(saved.accountId).toBe(account.id);
     expect(saved.type).toBe("income");
   });
@@ -130,9 +143,7 @@ describe("recurring items routes", () => {
       transferToAccount: { name: "Destination" },
     });
 
-    const saved = await testPrisma.recurringItem.findUniqueOrThrow({
-      where: { id: created.id },
-    });
+    const saved = await testPrisma.orm.public.RecurringItem.where({ id: created.id }).firstOrThrow();
     expect(saved.transferToAccountId).toBe(destination.id);
   });
 
@@ -359,9 +370,7 @@ describe("recurring items routes", () => {
     const remove = await client.delete(`/api/recurring-items/${item.id}`);
     expect(remove.status).toBe(204);
 
-    const deleted = await testPrisma.recurringItem.findUniqueOrThrow({
-      where: { id: item.id },
-    });
+    const deleted = await testPrisma.orm.public.RecurringItem.where({ id: item.id }).firstOrThrow();
     expect(deleted.deletedAt).not.toBeNull();
   });
 
@@ -397,11 +406,9 @@ describe("recurring items routes", () => {
     expect(created.dayOfMonth).toBe(15);
     expect(created.dayOfWeek).toBeNull();
 
-    const saved = await testPrisma.recurringItem.findUniqueOrThrow({
-      where: { id: created.id },
-    });
-    expect(saved.startDate?.toISOString()).toBe("2026-09-15T00:00:00.000Z");
-    expect(saved.endDate?.toISOString()).toBe("2026-09-15T00:00:00.000Z");
+    const saved = await testPrisma.orm.public.RecurringItem.where({ id: created.id }).firstOrThrow();
+    expect(saved.startDate).toBe("2026-09-15");
+    expect(saved.endDate).toBe("2026-09-15");
   });
 
   it("creates and updates a weekly recurring item", async () => {

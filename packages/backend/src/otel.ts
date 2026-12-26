@@ -1,6 +1,6 @@
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { PrismaInstrumentation } from "@prisma/instrumentation";
+import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 
 export function shouldStartOtel(env: Record<string, string | undefined>): boolean {
   const tracesEndpoint = env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT?.trim();
@@ -17,7 +17,7 @@ function startOtel() {
   const sdk = new NodeSDK({
     serviceName,
     traceExporter: new OTLPTraceExporter(),
-    instrumentations: [new PrismaInstrumentation()],
+    instrumentations: [new PgInstrumentation()],
   });
 
   sdk.start();

@@ -10,6 +10,10 @@ generated: { by: codex/gpt-6, at: 2026-09-26T09:58:58Z }
 # 開発環境を起動する
 
 Node.js、pnpm、Docker Compose を使う。Node.js は [CI](../../.github/workflows/ci.yml)、pnpm は [package.json](../../package.json) の `packageManager` に合わせる。
+スキーマから `db:generate` で契約と型を生成する。初回の `prisma:migrate` は空 DB でも既存 DB でも、互換 CLI で `prisma/migrations` の未適用 SQL を実行してから、移行時点の契約に署名する。給与の CHECK 制約などを含むため、空 DB でもこの手順を使う。署名済みの DB には `prisma db migrate` で移行を適用し、`prisma db verify` で検証する。
+
+以後の変更は `packages/db` で `prisma contract emit` を実行し、`prisma migration plan --from <直前の移行ディレクトリ名> --name <変更名>` の内容を確認して `migrations/` の移行とスナップショットをコミットする。
+
 DB イメージは [compose_db.yaml](../../compose_db.yaml) に定義している。
 
 開発用 DB は `sui-dev` project に置き、自動テストの `sui-test-*` project と分ける。

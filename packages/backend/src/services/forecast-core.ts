@@ -22,7 +22,6 @@ import {
   addMonthsToYearMonth,
   getCurrentYearMonth,
   resolveDateFromYearMonth,
-  toDateOnlyString,
 } from "../lib/dates";
 import { getOccurrenceDatesInMonth, isOneTimeSchedule } from "@sui/shared";
 import { adjustToBusinessDay } from "../lib/business-day";
@@ -233,8 +232,8 @@ export function buildDashboardCore({
           normalizeCurrencyCode(item.account.currencyCode) !== normalizeCurrencyCode(item.transferToAccount.currencyCode)) {
         continue;
       }
-      const startDate = toDateOnlyString(item.startDate);
-      const endDate = toDateOnlyString(item.endDate);
+      const startDate = item.startDate;
+      const endDate = item.endDate;
       const startYearMonth = startDate?.slice(0, 7) ?? null;
       const endYearMonth = endDate?.slice(0, 7) ?? null;
 
@@ -287,7 +286,7 @@ export function buildDashboardCore({
           source: item.type === "transfer" ? "transfer" : "recurring",
           isAssumption: false,
           description: item.name,
-          amount: resolveDatedAmount(item.amount, (item.amountChanges ?? []).map((change) => ({ effectiveFrom: toDateOnlyString(change.effectiveFrom)!, amount: change.amount })), baseDate),
+          amount: resolveDatedAmount(item.amount, (item.amountChanges ?? []).map((change) => ({ effectiveFrom: change.effectiveFrom, amount: change.amount })), baseDate),
           ...getAccountCurrency(item.account ?? item.transferToAccount),
           accountId: item.accountId,
           transferToAccountId: item.transferToAccountId,
@@ -323,7 +322,7 @@ export function buildDashboardCore({
       });
       const amount = resolvedBilling.amount;
       const date = billing?.settlementDate
-        ? billing.settlementDate.toISOString().slice(0, 10)
+        ? billing.settlementDate
         : adjustToBusinessDay(
             resolveDateFromYearMonth(yearMonth, card.settlementDay ?? defaultSettlementDay),
             card.dateShiftPolicy,

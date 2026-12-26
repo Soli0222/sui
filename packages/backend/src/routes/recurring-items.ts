@@ -1,11 +1,12 @@
 import { amountChangeSchema, createPayloadSchema, updatePayloadSchema } from "../schemas/recurring-items";
 import { Hono } from "hono";
 import { z } from "zod";
-import { Prisma, type RecurringItem } from "@sui/db";
+import { type RecurringItem } from "@sui/db";
 import { isOneTimeSchedule, resolveDatedAmount } from "@sui/shared";
 import { normalizeCurrencyCode } from "../lib/currency";
-import { fromDateOnlyString, getJstToday, isDateString, toDateOnlyString } from "../lib/dates";
+import { getJstToday, isDateString } from "../lib/dates";
 import { prisma } from "../lib/db";
+import { hasSqlState } from "../lib/sql-state";
 import { BadRequestError, badRequest, handleRouteError, notFound } from "../lib/http";
 
 
@@ -86,31 +87,31 @@ function validatePeriod(startDate: string | null, endDate: string | null) {
   return null;
 }
 
-type AmountChangeRecord = { id: string; recurringItemId: string; effectiveFrom: Date; amount: number; createdAt: Date; updatedAt: Date };
+type AmountChangeRecord = { id: string; recurringItemId: string; effectiveFrom: string; amount: number; createdAt: Date; updatedAt: Date };
 
 function serializeAmountChange(change: AmountChangeRecord) {
-  return { ...change, effectiveFrom: toDateOnlyString(change.effectiveFrom)! };
+  return { ...change, effectiveFrom: change.effectiveFrom };
 }
 
 function isOneTimeItem(item: RecurringItem) {
-  return isOneTimeSchedule({ ...item, startDate: toDateOnlyString(item.startDate), endDate: toDateOnlyString(item.endDate) });
+  return isOneTimeSchedule({ ...item, startDate: item.startDate, endDate: item.endDate });
 }
 
 function amountChangeError(c: Parameters<typeof badRequest>[0], error: unknown) {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+  if (hasSqlState(error, "23505")) {
     return c.json({ error: "An amount change already exists for this date" }, 409);
   }
   return handleRouteError(c, error);
 }
 
-function serializeRecurringItem<T extends { startDate: Date | null; endDate: Date | null; amount: number; amountChanges: AmountChangeRecord[] }>(item: T) {
+function serializeRecurringItem<T extends { startDate: string | null; endDate: string | null; amount: number; amountChanges: AmountChangeRecord[] }>(item: T) {
   const amountChanges = item.amountChanges.map(serializeAmountChange);
   return {
     ...item,
     amountChanges,
     effectiveAmount: resolveDatedAmount(item.amount, amountChanges, getJstToday()),
-    startDate: toDateOnlyString(item.startDate),
-    endDate: toDateOnlyString(item.endDate),
+    startDate: item.startDate,
+    endDate: item.endDate,
   };
 }
 
@@ -127,8 +128,8 @@ function buildRecurringItemData(
     interval,
     dayOfMonth,
     dayOfWeek,
-    startDate: body.startDate ? fromDateOnlyString(body.startDate) : null,
-    endDate: body.endDate ? fromDateOnlyString(body.endDate) : null,
+    startDate: body.startDate ?? null,
+    endDate: body.endDate ?? null,
     accountId: body.accountId ?? null,
     transferToAccountId: body.type === "transfer" ? (body.transferToAccountId ?? null) : null,
     enabled: body.enabled,
@@ -150,7 +151,7 @@ async function validateRecurringPayload(body: RecurringPayload, existing?: Recur
     if (!body.accountId) {
       return "accountId is required";
     }
-    const account = await prisma.account.findFirst({ where: { id: body.accountId, deletedAt: null } });
+    const account = await prisma.orm.public.Account.where({ id: body.accountId, deletedAt: null }).first();
     if (!account) {
       return "Account not found";
     }
@@ -167,8 +168,8 @@ async function validateRecurringPayload(body: RecurringPayload, existing?: Recur
 
   if (body.accountId && body.transferToAccountId) {
     const [sourceAccount, destinationAccount] = await Promise.all([
-      prisma.account.findFirst({ where: { id: body.accountId, deletedAt: null } }),
-      prisma.account.findFirst({ where: { id: body.transferToAccountId, deletedAt: null } }),
+      prisma.orm.public.Account.where({ id: body.accountId, deletedAt: null }).first(),
+      prisma.orm.public.Account.where({ id: body.transferToAccountId, deletedAt: null }).first(),
     ]);
     if (!sourceAccount) {
       return "Source account not found";
@@ -187,9 +188,10 @@ async function validateRecurringPayload(body: RecurringPayload, existing?: Recur
   }
 
   if (body.accountId) {
-    const sourceAccount = await prisma.account.findFirst({
-      where: { id: body.accountId, deletedAt: null },
-    });
+    const sourceAccount = await prisma.orm.public.Account.where({
+      id: body.accountId,
+      deletedAt: null,
+    }).first();
     if (!sourceAccount) {
       return "Source account not found";
     }
@@ -197,9 +199,10 @@ async function validateRecurringPayload(body: RecurringPayload, existing?: Recur
   }
 
   if (body.transferToAccountId) {
-    const destinationAccount = await prisma.account.findFirst({
-      where: { id: body.transferToAccountId, deletedAt: null },
-    });
+    const destinationAccount = await prisma.orm.public.Account.where({
+      id: body.transferToAccountId,
+      deletedAt: null,
+    }).first();
     if (!destinationAccount) {
       return "Destination account not found";
     }
@@ -210,18 +213,20 @@ async function validateRecurringPayload(body: RecurringPayload, existing?: Recur
 
 export const recurringItemsRoutes = new Hono()
   .get("/", async (c) => {
-    const items = await prisma.recurringItem.findMany({
-      where: { deletedAt: null },
-      include: { account: true, transferToAccount: true, amountChanges: { orderBy: { effectiveFrom: "asc" } } },
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    });
+    const items = await prisma.orm.public.RecurringItem.where({ deletedAt: null })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .include("account")
+      .include("transferToAccount")
+      .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+      .all();
     return c.json(items.map(serializeRecurringItem));
   })
   .get("/:id", async (c) => {
-    const item = await prisma.recurringItem.findFirst({
-      where: { id: c.req.param("id"), deletedAt: null },
-      include: { account: true, transferToAccount: true, amountChanges: { orderBy: { effectiveFrom: "asc" } } },
-    });
+    const item = await prisma.orm.public.RecurringItem.where({ id: c.req.param("id"), deletedAt: null })
+      .include("account")
+      .include("transferToAccount")
+      .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+      .first();
     if (!item) return notFound(c, "Recurring item not found");
     return c.json(serializeRecurringItem(item));
   })
@@ -237,10 +242,10 @@ export const recurringItemsRoutes = new Hono()
         return badRequest(c, validationError);
       }
 
-      const item = await prisma.recurringItem.create({
-        data: buildRecurringItemData(body),
-        include: { account: true, transferToAccount: true, amountChanges: true },
-      });
+      const item = await prisma.orm.public.RecurringItem.include("account")
+        .include("transferToAccount")
+        .include("amountChanges")
+        .create(buildRecurringItemData(body));
       return c.json(serializeRecurringItem(item), 201);
     } catch (error) {
       return handleRouteError(c, error);
@@ -254,28 +259,32 @@ export const recurringItemsRoutes = new Hono()
         return badRequest(c, periodError);
       }
 
-      const item = await prisma.$transaction(async (tx) => {
-        const existing = await tx.recurringItem.findFirst({
-          where: { id: c.req.param("id"), deletedAt: null },
-        });
+      const item = await prisma.transaction(async (tx) => {
+        const existing = await tx.orm.public.RecurringItem.where({
+          id: c.req.param("id"),
+          deletedAt: null,
+        }).first();
         if (!existing) return null;
         if (body.startDate) {
-          const earlierChange = await tx.recurringItemAmountChange.findFirst({
-            where: { recurringItemId: existing.id, effectiveFrom: { lte: fromDateOnlyString(body.startDate) } },
-          });
+          const earlierChange = await tx.orm.public.RecurringItemAmountChange.where({
+            recurringItemId: existing.id,
+          })
+            .where(row => row.effectiveFrom.lte(body.startDate!))
+            .first();
           if (earlierChange) throw new BadRequestError("startDate must be before every amount change date");
         }
         if (isOneTimeSchedule({ ...body, ...resolveRecurringFields(body, existing) }) &&
-            await tx.recurringItemAmountChange.count({ where: { recurringItemId: existing.id } }) > 0) {
+            await tx.orm.public.RecurringItemAmountChange.where({ recurringItemId: existing.id }).aggregate(a => ({ total: a.count() })).then(row => row.total) > 0) {
           throw new BadRequestError("One-time items cannot have amount changes");
         }
         const validationError = await validateRecurringPayload(body, existing);
         if (validationError) throw new BadRequestError(validationError);
         const data = buildRecurringItemData(body, existing);
-        return tx.recurringItem.update({
-          where: { id: existing.id }, data,
-          include: { account: true, transferToAccount: true, amountChanges: { orderBy: { effectiveFrom: "asc" } } },
-        });
+        return tx.orm.public.RecurringItem.where({ id: existing.id })
+          .include("account")
+          .include("transferToAccount")
+          .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+          .updateFirst(data);
       });
       if (!item) return notFound(c, "Recurring item not found");
       return c.json(serializeRecurringItem(item));
@@ -285,56 +294,83 @@ export const recurringItemsRoutes = new Hono()
   })
   .delete("/:id", async (c) => {
     try {
-      const deleted = await prisma.$transaction(async (tx) => {
-        const existing = await tx.recurringItem.findFirst({
-          where: { id: c.req.param("id"), deletedAt: null },
-        });
-        if (!existing) return { count: 0 };
-        return tx.recurringItem.updateMany({
-          where: { id: existing.id, deletedAt: null },
-          data: { deletedAt: new Date() },
+      const deleted = await prisma.transaction(async (tx) => {
+        const existing = await tx.orm.public.RecurringItem.where({
+          id: c.req.param("id"),
+          deletedAt: null,
+        }).first();
+        if (!existing) return 0;
+        return tx.orm.public.RecurringItem.where({ id: existing.id, deletedAt: null }).updateAndCount({
+          deletedAt: new Date(),
         });
       });
-      if (!deleted.count) return notFound(c, "Recurring item not found");
+      if (!deleted) return notFound(c, "Recurring item not found");
       return c.body(null, 204);
     } catch (error) {
       return handleRouteError(c, error);
     }
   })
   .get("/:id/amount-changes", async (c) => {
-    const parent = await prisma.recurringItem.findFirst({ where: { id: c.req.param("id"), deletedAt: null } });
+    const parent = await prisma.orm.public.RecurringItem.where({
+      id: c.req.param("id"),
+      deletedAt: null,
+    }).first();
     if (!parent) return notFound(c, "Recurring item not found");
-    const changes = await prisma.recurringItemAmountChange.findMany({ where: { recurringItemId: parent.id }, orderBy: { effectiveFrom: "asc" } });
+    const changes = await prisma.orm.public.RecurringItemAmountChange.where({ recurringItemId: parent.id })
+      .orderBy(row => row.effectiveFrom.asc())
+      .all();
     return c.json(changes.map(serializeAmountChange));
   })
   .post("/:id/amount-changes", async (c) => {
     try {
       const body = amountChangeSchema.parse(await c.req.json());
-      const parent = await prisma.recurringItem.findFirst({ where: { id: c.req.param("id"), deletedAt: null } });
+      const parent = await prisma.orm.public.RecurringItem.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!parent) return notFound(c, "Recurring item not found");
       if (isOneTimeItem(parent)) return badRequest(c, "One-time items cannot have amount changes");
-      if (parent.startDate && body.effectiveFrom <= toDateOnlyString(parent.startDate)!) return badRequest(c, "effectiveFrom must be after startDate");
-      const change = await prisma.recurringItemAmountChange.create({ data: { recurringItemId: parent.id, effectiveFrom: fromDateOnlyString(body.effectiveFrom), amount: body.amount } });
+      if (parent.startDate && body.effectiveFrom <= parent.startDate) return badRequest(c, "effectiveFrom must be after startDate");
+      const change = await prisma.orm.public.RecurringItemAmountChange.create({
+        recurringItemId: parent.id,
+        effectiveFrom: body.effectiveFrom,
+        amount: body.amount,
+      });
       return c.json(serializeAmountChange(change), 201);
     } catch (error) { return amountChangeError(c, error); }
   })
   .put("/:id/amount-changes/:changeId", async (c) => {
     try {
       const body = amountChangeSchema.parse(await c.req.json());
-      const parent = await prisma.recurringItem.findFirst({ where: { id: c.req.param("id"), deletedAt: null } });
+      const parent = await prisma.orm.public.RecurringItem.where({
+        id: c.req.param("id"),
+        deletedAt: null,
+      }).first();
       if (!parent) return notFound(c, "Recurring item not found");
-      const existing = await prisma.recurringItemAmountChange.findFirst({ where: { id: c.req.param("changeId"), recurringItemId: parent.id } });
+      const existing = await prisma.orm.public.RecurringItemAmountChange.where({
+        id: c.req.param("changeId"),
+        recurringItemId: parent.id,
+      }).first();
       if (!existing) return notFound(c, "Amount change not found");
       if (isOneTimeItem(parent)) return badRequest(c, "One-time items cannot have amount changes");
-      if (parent.startDate && body.effectiveFrom <= toDateOnlyString(parent.startDate)!) return badRequest(c, "effectiveFrom must be after startDate");
-      const change = await prisma.recurringItemAmountChange.update({ where: { id: existing.id }, data: { effectiveFrom: fromDateOnlyString(body.effectiveFrom), amount: body.amount } });
+      if (parent.startDate && body.effectiveFrom <= parent.startDate) return badRequest(c, "effectiveFrom must be after startDate");
+      const change = await prisma.orm.public.RecurringItemAmountChange.where({ id: existing.id }).updateFirst(
+        { effectiveFrom: body.effectiveFrom, amount: body.amount },
+      );
+      if (!change) return notFound(c, "Amount change not found");
       return c.json(serializeAmountChange(change));
     } catch (error) { return amountChangeError(c, error); }
   })
   .delete("/:id/amount-changes/:changeId", async (c) => {
-    const parent = await prisma.recurringItem.findFirst({ where: { id: c.req.param("id"), deletedAt: null } });
+    const parent = await prisma.orm.public.RecurringItem.where({
+      id: c.req.param("id"),
+      deletedAt: null,
+    }).first();
     if (!parent) return notFound(c, "Recurring item not found");
-    const result = await prisma.recurringItemAmountChange.deleteMany({ where: { id: c.req.param("changeId"), recurringItemId: parent.id } });
-    if (!result.count) return notFound(c, "Amount change not found");
+    const result = await prisma.orm.public.RecurringItemAmountChange.where({
+      id: c.req.param("changeId"),
+      recurringItemId: parent.id,
+    }).deleteAndCount();
+    if (!result) return notFound(c, "Amount change not found");
     return c.body(null, 204);
   });

@@ -290,10 +290,9 @@ describe("billings routes", () => {
       monthOffset: 1,
     });
 
-    const stored = await testPrisma.creditCardBilling.findUniqueOrThrow({
-      where: { yearMonth: "2025-10" },
-      include: { items: true },
-    });
+    const stored = await testPrisma.orm.public.CreditCardBilling.where({ yearMonth: "2025-10" })
+      .include("items")
+      .firstOrThrow();
     expect(stored.settlementDate).toBeNull();
     expect(stored.items).toHaveLength(1);
     expect(stored.items[0]?.creditCardId).toBe(secondCard.id);

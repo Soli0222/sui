@@ -1,14 +1,15 @@
-import type { Prisma } from "@sui/db";
+import type { TransactionClient } from "@sui/db";
 import { prisma } from "../lib/db";
+import { hasSqlState } from "../lib/sql-state";
 import { ConflictError } from "../lib/http";
 
 /** The callback must contain only database work: a serialization retry reruns it. */
-export async function mutateLedger<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+export async function mutateLedger<T>(work: (tx: TransactionClient) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await prisma.$transaction(work, { isolationLevel: "Serializable" });
+      return await prisma.transaction(work, { isolationLevel: "Serializable" });
     } catch (error) {
-      if (!error || typeof error !== "object" || !("code" in error) || error.code !== "P2034") {
+      if (!hasSqlState(error, "40001") && !hasSqlState(error, "40P01")) {
         throw error;
       }
       if (attempt >= 7) {

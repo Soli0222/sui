@@ -1,10 +1,10 @@
 import { transactionTypeSchema, uuidSchema } from "../schemas/fields";
 import { Hono } from "hono";
-import type { Prisma } from "@sui/db";
+import { or } from "@sui/db";
 import { z } from "zod";
 import { prisma } from "../lib/db";
 import { normalizeCurrencyCode, toJpy } from "../lib/currency";
-import { fromDateOnlyString, getJstToday, isDateString } from "../lib/dates";
+import { getJstToday, isDateString } from "../lib/dates";
 import { badRequest, handleRouteError, notFound } from "../lib/http";
 import { transactionPayloadSchema as payloadSchema, type TransactionPayload } from "../schemas/transactions";
 import { createTransaction, deleteTransaction, updateTransaction } from "../services/transactions";
@@ -147,36 +147,20 @@ export const transactionsRoutes = new Hono()
         endDate: c.req.query("endDate"),
       });
 
-      const where: Prisma.TransactionWhereInput = { deletedAt: null, ...(id ? { id } : {}) };
-      if (type) {
-        where.type = type;
-      }
-      if (accountId) {
-        where.OR = [
-          { accountId },
-          { transferToAccountId: accountId },
-        ];
-      }
-      if (startDate || endDate) {
-        where.date = {
-          ...(startDate ? { gte: fromDateOnlyString(startDate) } : {}),
-          ...(endDate ? { lte: fromDateOnlyString(endDate) } : {}),
-        };
-      }
+      const query = prisma.orm.public.Transaction.where({ deletedAt: null })
+        .with(q => id && q.where({ id }))
+        .with(q => type && q.where({ type }))
+        .with(
+          q =>
+            accountId &&
+            q.where(row => or(row.accountId.eq(accountId), row.transferToAccountId.eq(accountId))),
+        )
+        .with(q => startDate && q.where(row => row.date.gte(startDate)))
+        .with(q => endDate && q.where(row => row.date.lte(endDate)));
 
       const [items, total] = await Promise.all([
-        prisma.transaction.findMany({
-          where,
-          include: {
-            account: true,
-            transferToAccount: true,
-            settlements: { include: { allocations: true } },
-          },
-          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
-        prisma.transaction.count({ where }),
+        query.orderBy([row => row.date.desc(), row => row.createdAt.desc()]).limit(limit).offset((page - 1) * limit).include("account").include("transferToAccount").include("settlements", rows => rows.include("allocations")).all(),
+        query.aggregate(a => ({ total: a.count() })).then(row => row.total),
       ]);
 
       return c.json({
@@ -190,7 +174,7 @@ export const transactionsRoutes = new Hono()
           const settlementRemainingAmount = Math.max(0, rest.amount - settlementAllocatedAmount);
           return {
             ...rest,
-            date: rest.date.toISOString().slice(0, 10),
+            date: rest.date,
             createdAt: rest.createdAt.toISOString(),
             currencyCode: normalizeCurrencyCode(getTransactionCurrencyAccount(item).currencyCode),
             amountJpy: toJpy(rest.amount, getTransactionCurrencyAccount(item)),

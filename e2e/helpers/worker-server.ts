@@ -1,7 +1,7 @@
 // One child process owns the production API and mock IdP for one Playwright worker.
 // The outer runner owns the PostgreSQL container; this child only owns its cloned DB.
 import { once } from "node:events";
-import { createPrismaClient } from "@sui/db";
+import { Client } from "pg";
 import { startMockIdp, type MockIdp } from "../../packages/backend/src/test-helpers/mock-idp";
 import type { Server } from "node:http";
 
@@ -18,7 +18,7 @@ const databaseUrl = new URL(template);
 databaseUrl.pathname = `/${databaseName}`;
 const adminUrl = new URL(template);
 adminUrl.pathname = "/postgres";
-const admin = createPrismaClient({ databaseUrl: adminUrl.href });
+const admin = new Client({ connectionString: adminUrl.href });
 let created = false;
 let idp: MockIdp | undefined;
 let server: Server | undefined;
@@ -38,8 +38,8 @@ async function shutdown(code = 0) {
     }
     await idp?.stop();
     await disconnectApi?.();
-    if (created) await admin.$executeRawUnsafe(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
-    await admin.$disconnect();
+    if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    await admin.end();
   } catch (error) {
     console.error(error);
     code = 1;
@@ -55,7 +55,8 @@ process.once("SIGINT", () => { void shutdown(); });
 async function main() {
   // Migrations have completed and their process has exited before workers start.
   // No worker connects to the template, so PostgreSQL can clone it concurrently.
-  await admin.$executeRawUnsafe(`CREATE DATABASE "${databaseName}" TEMPLATE "${templateName}"`);
+  await admin.connect();
+  await admin.query(`CREATE DATABASE "${databaseName}" TEMPLATE "${templateName}"`);
   created = true;
   idp = await startMockIdp({ sub: "e2e-user", email: "e2e@example.com" });
   Object.assign(process.env, {
@@ -73,7 +74,7 @@ async function main() {
   const backend = await import("../../packages/backend/src/index");
   server = backend.server as Server;
   const { prisma } = await import("../../packages/backend/src/lib/db");
-  disconnectApi = () => prisma.$disconnect();
+  disconnectApi = () => prisma.close();
   if (!server.listening) await once(server, "listening");
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Missing worker API port");

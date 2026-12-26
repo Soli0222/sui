@@ -6,9 +6,7 @@ declare global {
 
 export const prisma =
   globalThis.__suiPrisma__ ??
-  createPrismaClient({
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+  createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalThis.__suiPrisma__ = prisma;

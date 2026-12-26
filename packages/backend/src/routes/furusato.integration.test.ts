@@ -111,7 +111,11 @@ describe("furusato simulation routes", () => {
     const updated = await client.put("/api/furusato/simulation-input", updatedPayload);
     expect(updated.status).toBe(200);
     expect(await parseJson(updated)).toEqual(updatedPayload);
-    expect(await testPrisma.furusatoSimulationInput.count({ where: { year: 2026 } })).toBe(1);
+    expect(
+      await testPrisma.orm.public.FurusatoSimulationInput.where({ year: 2026 })
+        .aggregate(a => ({ total: a.count() }))
+        .then(row => row.total),
+    ).toBe(1);
 
     const simulation = await client.get("/api/furusato/simulation?year=2026");
     expect((await parseJson<FurusatoSimulationResponse>(simulation)).input).toEqual({

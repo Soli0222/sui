@@ -1,5 +1,6 @@
+import { all } from "@sui/db";
 import type { DataExportPayloadData } from "@sui/shared";
-import type { Prisma } from "@sui/db";
+import type { TransactionClient } from "@sui/db";
 import { prisma } from "../lib/db";
 import type { ExportData } from "../schemas/data-transfer";
 
@@ -11,15 +12,16 @@ function parseNullableDate(value: string | null) {
   return value === null ? null : parseDate(value);
 }
 
-function toIsoString(value: Date) {
+function toIsoString(value: Date | string) {
+  if (typeof value === "string") return value + "T00:00:00.000Z";
   return value.toISOString();
 }
 
-function toNullableIsoString(value: Date | null) {
+function toNullableIsoString(value: Date | string | null) {
   return value === null ? null : toIsoString(value);
 }
 
-export async function buildExportData(prisma: Prisma.TransactionClient): Promise<DataExportPayloadData> {
+export async function buildExportData(prisma: TransactionClient): Promise<DataExportPayloadData> {
   const [
     accounts,
     recurringItems,
@@ -38,28 +40,42 @@ export async function buildExportData(prisma: Prisma.TransactionClient): Promise
     settlementAllocations,
     settings,
   ] = await Promise.all([
-    prisma.account.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.recurringItem.findMany({ include: { amountChanges: { orderBy: { effectiveFrom: "asc" } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.creditCard.findMany({
-      include: { assumptions: { orderBy: { sortOrder: "asc" } } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    }),
-    prisma.creditCardBilling.findMany({
-      include: { items: { orderBy: [{ creditCardId: "asc" }, { id: "asc" }] } },
-      orderBy: [{ yearMonth: "asc" }, { id: "asc" }],
-    }),
-    prisma.subscription.findMany({ include: { amountChanges: { orderBy: { effectiveFrom: "asc" } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.salaryRecord.findMany({ orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
-    prisma.donation.findMany({ orderBy: [{ donatedOn: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
-    prisma.furusatoSimulationInput.findMany({ orderBy: [{ year: "asc" }, { id: "asc" }] }),
-    prisma.loan.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.transaction.findMany({ orderBy: [{ date: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
-    prisma.person.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.transactionSplit.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.splitShare.findMany({ orderBy: [{ id: "asc" }] }),
-    prisma.settlement.findMany({ orderBy: [{ date: "asc" }, { id: "asc" }] }),
-    prisma.settlementAllocation.findMany({ orderBy: [{ id: "asc" }] }),
-    prisma.setting.findMany({ orderBy: [{ key: "asc" }] }),
+    prisma.orm.public.Account.orderBy([row => row.createdAt.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.RecurringItem.orderBy([row => row.createdAt.asc(), row => row.id.asc()])
+      .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+      .all(),
+    prisma.orm.public.CreditCard.orderBy([row => row.createdAt.asc(), row => row.id.asc()])
+      .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+      .all(),
+    prisma.orm.public.CreditCardBilling.orderBy([row => row.yearMonth.asc(), row => row.id.asc()])
+      .include("items", rows => rows.orderBy([row => row.creditCardId.asc(), row => row.id.asc()]))
+      .all(),
+    prisma.orm.public.Subscription.orderBy([row => row.createdAt.asc(), row => row.id.asc()])
+      .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+      .all(),
+    prisma.orm.public.SalaryRecord.orderBy([
+      row => row.paidOn.asc(),
+      row => row.createdAt.asc(),
+      row => row.id.asc(),
+    ]).all(),
+    prisma.orm.public.Donation.orderBy([
+      row => row.donatedOn.asc(),
+      row => row.createdAt.asc(),
+      row => row.id.asc(),
+    ]).all(),
+    prisma.orm.public.FurusatoSimulationInput.orderBy([row => row.year.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.Loan.orderBy([row => row.createdAt.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.Transaction.orderBy([
+      row => row.date.asc(),
+      row => row.createdAt.asc(),
+      row => row.id.asc(),
+    ]).all(),
+    prisma.orm.public.Person.orderBy([row => row.createdAt.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.TransactionSplit.orderBy([row => row.createdAt.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.SplitShare.orderBy(row => row.id.asc()).all(),
+    prisma.orm.public.Settlement.orderBy([row => row.date.asc(), row => row.id.asc()]).all(),
+    prisma.orm.public.SettlementAllocation.orderBy(row => row.id.asc()).all(),
+    prisma.orm.public.Setting.orderBy(row => row.key.asc()).all(),
   ]);
 
   return {
@@ -184,28 +200,28 @@ export async function buildExportData(prisma: Prisma.TransactionClient): Promise
 export async function replaceAllData(data: ExportData) {
   const creditCardItems = data.creditCardBillings.flatMap((billing) => billing.items);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.settlementAllocation.deleteMany();
-    await tx.settlement.deleteMany();
-    await tx.splitShare.deleteMany();
-    await tx.transactionSplit.deleteMany();
-    await tx.transaction.deleteMany();
-    await tx.creditCardItem.deleteMany();
-    await tx.creditCardBilling.deleteMany();
-    await tx.recurringItem.deleteMany();
-    await tx.subscription.deleteMany();
-    await tx.salaryRecord.deleteMany();
-    await tx.donation.deleteMany();
-    await tx.furusatoSimulationInput.deleteMany();
-    await tx.creditCard.deleteMany();
-    await tx.loan.deleteMany();
-    await tx.person.deleteMany();
-    await tx.account.deleteMany();
-    await tx.setting.deleteMany();
+  await prisma.transaction(async (tx) => {
+    await tx.orm.public.SettlementAllocation.where(all()).deleteAndCount();
+    await tx.orm.public.Settlement.where(all()).deleteAndCount();
+    await tx.orm.public.SplitShare.where(all()).deleteAndCount();
+    await tx.orm.public.TransactionSplit.where(all()).deleteAndCount();
+    await tx.orm.public.Transaction.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardItem.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardBilling.where(all()).deleteAndCount();
+    await tx.orm.public.RecurringItem.where(all()).deleteAndCount();
+    await tx.orm.public.Subscription.where(all()).deleteAndCount();
+    await tx.orm.public.SalaryRecord.where(all()).deleteAndCount();
+    await tx.orm.public.Donation.where(all()).deleteAndCount();
+    await tx.orm.public.FurusatoSimulationInput.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCard.where(all()).deleteAndCount();
+    await tx.orm.public.Loan.where(all()).deleteAndCount();
+    await tx.orm.public.Person.where(all()).deleteAndCount();
+    await tx.orm.public.Account.where(all()).deleteAndCount();
+    await tx.orm.public.Setting.where(all()).deleteAndCount();
 
     if (data.accounts.length > 0) {
-      await tx.account.createMany({
-        data: data.accounts.map((account) => ({
+      await tx.orm.public.Account.createAndCount(
+        data.accounts.map(account => ({
           id: account.id,
           name: account.name,
           balance: account.balance,
@@ -219,12 +235,12 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(account.createdAt),
           updatedAt: parseDate(account.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.recurringItems.length > 0) {
-      await tx.recurringItem.createMany({
-        data: data.recurringItems.map((item) => ({
+      await tx.orm.public.RecurringItem.createAndCount(
+        data.recurringItems.map(item => ({
           id: item.id,
           name: item.name,
           type: item.type,
@@ -236,31 +252,33 @@ export async function replaceAllData(data: ExportData) {
           accountId: item.accountId,
           transferToAccountId: item.transferToAccountId,
           enabled: item.enabled,
-          startDate: parseNullableDate(item.startDate),
-          endDate: parseNullableDate(item.endDate),
+          startDate: item.startDate?.slice(0, 10) ?? null,
+          endDate: item.endDate?.slice(0, 10) ?? null,
           dateShiftPolicy: item.dateShiftPolicy,
           sortOrder: item.sortOrder,
           deletedAt: parseNullableDate(item.deletedAt),
           createdAt: parseDate(item.createdAt),
           updatedAt: parseDate(item.updatedAt),
         })),
-      });
+      );
       const changes = data.recurringItems.flatMap((item) => item.amountChanges);
       if (changes.length > 0) {
-        await tx.recurringItemAmountChange.createMany({ data: changes.map((change) => ({
-          id: change.id,
-          recurringItemId: change.recurringItemId,
-          effectiveFrom: parseDate(change.effectiveFrom),
-          amount: change.amount,
-          createdAt: parseDate(change.createdAt),
-          updatedAt: parseDate(change.updatedAt),
-        })) });
+        await tx.orm.public.RecurringItemAmountChange.createAndCount(
+          changes.map(change => ({
+            id: change.id,
+            recurringItemId: change.recurringItemId,
+            effectiveFrom: change.effectiveFrom.slice(0, 10),
+            amount: change.amount,
+            createdAt: parseDate(change.createdAt),
+            updatedAt: parseDate(change.updatedAt),
+          })),
+        );
       }
     }
 
     if (data.creditCards.length > 0) {
-      await tx.creditCard.createMany({
-        data: data.creditCards.map((card) => ({
+      await tx.orm.public.CreditCard.createAndCount(
+        data.creditCards.map(card => ({
           id: card.id,
           name: card.name,
           settlementDay: card.settlementDay,
@@ -273,17 +291,17 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(card.createdAt),
           updatedAt: parseDate(card.updatedAt),
         })),
-      });
+      );
       const assumptions = data.creditCards.flatMap((card) => (card.assumptions ?? [{ amount: card.assumptionAmount, startMonth: null, endMonth: null }])
         .map((period, sortOrder) => ({ creditCardId: card.id, ...period, sortOrder })));
       if (assumptions.length > 0) {
-        await tx.creditCardAssumption.createMany({ data: assumptions });
+        await tx.orm.public.CreditCardAssumption.createAndCount(assumptions);
       }
     }
 
     if (data.subscriptions.length > 0) {
-      await tx.subscription.createMany({
-        data: data.subscriptions.map((subscription) => ({
+      await tx.orm.public.Subscription.createAndCount(
+        data.subscriptions.map(subscription => ({
           id: subscription.id,
           name: subscription.name,
           amount: subscription.amount,
@@ -292,34 +310,36 @@ export async function replaceAllData(data: ExportData) {
           exchangeRateUpdatedAt: parseDate(subscription.exchangeRateUpdatedAt),
           recurrence: subscription.recurrence,
           interval: subscription.interval,
-          startDate: parseDate(subscription.startDate),
+          startDate: subscription.startDate.slice(0, 10),
           dayOfMonth: subscription.dayOfMonth,
           dayOfWeek: subscription.dayOfWeek,
-          endDate: parseNullableDate(subscription.endDate),
+          endDate: subscription.endDate?.slice(0, 10) ?? null,
           paymentSource: subscription.paymentSource,
           deletedAt: parseNullableDate(subscription.deletedAt),
           createdAt: parseDate(subscription.createdAt),
           updatedAt: parseDate(subscription.updatedAt),
         })),
-      });
+      );
       const changes = data.subscriptions.flatMap((subscription) => subscription.amountChanges);
       if (changes.length > 0) {
-        await tx.subscriptionAmountChange.createMany({ data: changes.map((change) => ({
-          id: change.id,
-          subscriptionId: change.subscriptionId,
-          effectiveFrom: parseDate(change.effectiveFrom),
-          amount: change.amount,
-          createdAt: parseDate(change.createdAt),
-          updatedAt: parseDate(change.updatedAt),
-        })) });
+        await tx.orm.public.SubscriptionAmountChange.createAndCount(
+          changes.map(change => ({
+            id: change.id,
+            subscriptionId: change.subscriptionId,
+            effectiveFrom: change.effectiveFrom.slice(0, 10),
+            amount: change.amount,
+            createdAt: parseDate(change.createdAt),
+            updatedAt: parseDate(change.updatedAt),
+          })),
+        );
       }
     }
 
     if (data.salaryRecords.length > 0) {
-      await tx.salaryRecord.createMany({
-        data: data.salaryRecords.map((record) => ({
+      await tx.orm.public.SalaryRecord.createAndCount(
+        data.salaryRecords.map(record => ({
           id: record.id,
-          paidOn: parseDate(record.paidOn),
+          paidOn: record.paidOn.slice(0, 10),
           kind: record.kind,
           name: record.name,
           grossAmount: record.grossAmount,
@@ -348,27 +368,27 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(record.createdAt),
           updatedAt: parseDate(record.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.donations.length > 0) {
-      await tx.donation.createMany({
-        data: data.donations.map((donation) => ({
+      await tx.orm.public.Donation.createAndCount(
+        data.donations.map(donation => ({
           id: donation.id,
           recipient: donation.recipient,
           amount: donation.amount,
           memo: donation.memo,
-          donatedOn: parseDate(donation.donatedOn),
+          donatedOn: donation.donatedOn.slice(0, 10),
           deletedAt: parseNullableDate(donation.deletedAt),
           createdAt: parseDate(donation.createdAt),
           updatedAt: parseDate(donation.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.furusatoSimulationInputs.length > 0) {
-      await tx.furusatoSimulationInput.createMany({
-        data: data.furusatoSimulationInputs.map((input) => ({
+      await tx.orm.public.FurusatoSimulationInput.createAndCount(
+        data.furusatoSimulationInputs.map(input => ({
           id: input.id,
           year: input.year,
           expectedBonusGross: input.expectedBonusGross,
@@ -377,16 +397,16 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(input.createdAt),
           updatedAt: parseDate(input.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.loans.length > 0) {
-      await tx.loan.createMany({
-        data: data.loans.map((loan) => ({
+      await tx.orm.public.Loan.createAndCount(
+        data.loans.map(loan => ({
           id: loan.id,
           name: loan.name,
           totalAmount: loan.totalAmount,
-          startDate: parseDate(loan.startDate),
+          startDate: loan.startDate.slice(0, 10),
           paymentCount: loan.paymentCount,
           dateShiftPolicy: loan.dateShiftPolicy,
           paymentMethod: loan.paymentMethod,
@@ -395,12 +415,12 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(loan.createdAt),
           updatedAt: parseDate(loan.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.people.length > 0) {
-      await tx.person.createMany({
-        data: data.people.map((person) => ({
+      await tx.orm.public.Person.createAndCount(
+        data.people.map(person => ({
           id: person.id,
           name: person.name,
           memo: person.memo,
@@ -409,55 +429,55 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(person.createdAt),
           updatedAt: parseDate(person.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.creditCardBillings.length > 0) {
-      await tx.creditCardBilling.createMany({
-        data: data.creditCardBillings.map((billing) => ({
+      await tx.orm.public.CreditCardBilling.createAndCount(
+        data.creditCardBillings.map(billing => ({
           id: billing.id,
           yearMonth: billing.yearMonth,
-          settlementDate: parseNullableDate(billing.settlementDate),
+          settlementDate: billing.settlementDate?.slice(0, 10) ?? null,
           createdAt: parseDate(billing.createdAt),
           updatedAt: parseDate(billing.updatedAt),
         })),
-      });
+      );
     }
 
     if (creditCardItems.length > 0) {
-      await tx.creditCardItem.createMany({
-        data: creditCardItems.map((item) => ({
+      await tx.orm.public.CreditCardItem.createAndCount(
+        creditCardItems.map(item => ({
           id: item.id,
           billingId: item.billingId,
           creditCardId: item.creditCardId,
           amount: item.amount,
           updatedAt: parseDate(item.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.transactions.length > 0) {
-      await tx.transaction.createMany({
-        data: data.transactions.map((transaction) => ({
+      await tx.orm.public.Transaction.createAndCount(
+        data.transactions.map(transaction => ({
           id: transaction.id,
           accountId: transaction.accountId,
           transferToAccountId: transaction.transferToAccountId,
           forecastEventId: transaction.forecastEventId,
-          date: parseDate(transaction.date),
+          date: transaction.date.slice(0, 10),
           type: transaction.type,
           description: transaction.description,
           amount: transaction.amount,
           deletedAt: parseNullableDate(transaction.deletedAt),
           createdAt: parseDate(transaction.createdAt),
         })),
-      });
+      );
     }
 
     if (data.transactionSplits.length > 0) {
-      await tx.transactionSplit.createMany({
-        data: data.transactionSplits.map((split) => ({
+      await tx.orm.public.TransactionSplit.createAndCount(
+        data.transactionSplits.map(split => ({
           id: split.id,
-          date: parseDate(split.date),
+          date: split.date.slice(0, 10),
           description: split.description,
           memo: split.memo,
           amount: split.amount,
@@ -466,54 +486,54 @@ export async function replaceAllData(data: ExportData) {
           createdAt: parseDate(split.createdAt),
           updatedAt: parseDate(split.updatedAt),
         })),
-      });
+      );
     }
 
     if (data.splitShares.length > 0) {
-      await tx.splitShare.createMany({
-        data: data.splitShares.map((share) => ({
+      await tx.orm.public.SplitShare.createAndCount(
+        data.splitShares.map(share => ({
           id: share.id,
           splitId: share.splitId,
           personId: share.personId,
           ratio: share.ratio,
           amount: share.amount,
         })),
-      });
+      );
     }
 
     if (data.settlements.length > 0) {
-      await tx.settlement.createMany({
-        data: data.settlements.map((settlement) => ({
+      await tx.orm.public.Settlement.createAndCount(
+        data.settlements.map(settlement => ({
           id: settlement.id,
           kind: settlement.kind,
           personId: settlement.personId,
           transactionId: settlement.transactionId,
-          date: parseDate(settlement.date),
+          date: settlement.date.slice(0, 10),
           note: settlement.note,
           createdAt: parseDate(settlement.createdAt),
         })),
-      });
+      );
     }
 
     if (data.settlementAllocations.length > 0) {
-      await tx.settlementAllocation.createMany({
-        data: data.settlementAllocations.map((allocation) => ({
+      await tx.orm.public.SettlementAllocation.createAndCount(
+        data.settlementAllocations.map(allocation => ({
           id: allocation.id,
           settlementId: allocation.settlementId,
           shareId: allocation.shareId,
           amount: allocation.amount,
         })),
-      });
+      );
     }
 
     if (data.settings.length > 0) {
-      await tx.setting.createMany({
-        data: data.settings.map((setting) => ({
+      await tx.orm.public.Setting.createAndCount(
+        data.settings.map(setting => ({
           key: setting.key,
           value: setting.value,
           updatedAt: parseDate(setting.updatedAt),
         })),
-      });
+      );
     }
   });
 

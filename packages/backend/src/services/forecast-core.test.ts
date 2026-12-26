@@ -17,10 +17,6 @@ import {
 
 const timestamp = new Date("2026-01-01T00:00:00.000Z");
 
-function date(value: string) {
-  return new Date(`${value}T00:00:00.000Z`);
-}
-
 function account(overrides: Partial<Account> = {}): Account {
   return {
     id: "account-1",
@@ -124,7 +120,7 @@ function loan(overrides: Partial<ForecastLoan> = {}): ForecastLoan {
     id: "loan-1",
     name: "Loan",
     totalAmount: 1000,
-    startDate: date("2026-01-01"),
+    startDate: "2026-01-01",
     paymentCount: 1,
     dateShiftPolicy: "none" as DateShiftPolicy,
     paymentMethod: "account_withdrawal" as LoanPaymentMethod,
@@ -163,14 +159,14 @@ function forecastEvent(result: ReturnType<typeof buildDashboard>, id: string) {
 describe("buildDashboardCore", () => {
   it("resolves recurring amounts from the unshifted occurrence date without changing event IDs", () => {
     const main = account();
-    const changes = [{ id: "change", recurringItemId: "rent", effectiveFrom: date("2026-06-01"), amount: 85000, createdAt: timestamp, updatedAt: timestamp }];
+    const changes = [{ id: "change", recurringItemId: "rent", effectiveFrom: "2026-06-01", amount: 85000, createdAt: timestamp, updatedAt: timestamp }];
     const rent = recurringItem({ id: "rent", amount: 80000, dayOfMonth: 31, dateShiftPolicy: "next", account: main, accountId: main.id, amountChanges: changes });
     const result = buildDashboard({ accounts: [main], recurringItems: [rent], today: "2026-05-01", forecastMonths: 3 });
     expect(forecastEvent(result, "recurring:rent:2026-05")).toMatchObject({ date: "2026-06-01", amount: 80000 });
     expect(forecastEvent(result, "recurring:rent:2026-06")).toMatchObject({ amount: 85000 });
     expect(forecastEvent(result, "recurring:rent:2026-07")).toMatchObject({ amount: 85000 });
     const firstOfMonth = recurringItem({ id: "first", amount: 80000, dayOfMonth: 1, dateShiftPolicy: "previous", account: main, accountId: main.id,
-      amountChanges: [{ id: "august-change", recurringItemId: "first", effectiveFrom: date("2026-08-01"), amount: 85000, createdAt: timestamp, updatedAt: timestamp }] });
+      amountChanges: [{ id: "august-change", recurringItemId: "first", effectiveFrom: "2026-08-01", amount: 85000, createdAt: timestamp, updatedAt: timestamp }] });
     const shiftedEarlier = buildDashboard({ accounts: [main], recurringItems: [firstOfMonth], today: "2026-07-01", forecastMonths: 2 });
     expect(forecastEvent(shiftedEarlier, "recurring:first:2026-08")).toMatchObject({ date: "2026-07-31", amount: 85000 });
     const confirmed = buildDashboard({ accounts: [main], recurringItems: [rent], today: "2026-05-01", forecastMonths: 3,
@@ -181,7 +177,7 @@ describe("buildDashboardCore", () => {
   it("applies a weekly amount change between occurrences", () => {
     const main = account();
     const weekly = recurringItem({ id: "weekly-price", recurrence: "weekly", dayOfMonth: null, dayOfWeek: 3, amount: 100, account: main, accountId: main.id,
-      amountChanges: [{ id: "change", recurringItemId: "weekly-price", effectiveFrom: date("2026-07-15"), amount: 200, createdAt: timestamp, updatedAt: timestamp }] });
+      amountChanges: [{ id: "change", recurringItemId: "weekly-price", effectiveFrom: "2026-07-15", amount: 200, createdAt: timestamp, updatedAt: timestamp }] });
     const result = buildDashboard({ accounts: [main], recurringItems: [weekly], today: "2026-07-01", forecastMonths: 1 });
     expect(forecastEvent(result, "recurring:weekly-price:2026-07-08").amount).toBe(100);
     expect(forecastEvent(result, "recurring:weekly-price:2026-07-15").amount).toBe(200);
@@ -250,7 +246,7 @@ describe("buildDashboardCore", () => {
     const startDateBoundary = recurringItem({
       id: "start-date-boundary",
       dayOfMonth: 10,
-      startDate: date("2026-03-15"),
+      startDate: "2026-03-15",
       account: main,
       accountId: main.id,
       sortOrder: 1,
@@ -258,7 +254,7 @@ describe("buildDashboardCore", () => {
     const endDateBoundary = recurringItem({
       id: "end-date-boundary",
       dayOfMonth: 20,
-      endDate: date("2026-03-15"),
+      endDate: "2026-03-15",
       account: main,
       accountId: main.id,
       sortOrder: 2,
@@ -266,7 +262,7 @@ describe("buildDashboardCore", () => {
     const previousShiftOut = recurringItem({
       id: "previous-shift-out",
       dayOfMonth: 3,
-      startDate: date("2026-05-03"),
+      startDate: "2026-05-03",
       dateShiftPolicy: "previous",
       account: main,
       accountId: main.id,
@@ -275,7 +271,7 @@ describe("buildDashboardCore", () => {
     const nextShiftOut = recurringItem({
       id: "next-shift-out",
       dayOfMonth: 31,
-      endDate: date("2026-05-31"),
+      endDate: "2026-05-31",
       dateShiftPolicy: "next",
       account: main,
       accountId: main.id,
@@ -304,7 +300,7 @@ describe("buildDashboardCore", () => {
       id: "yearly-start-boundary",
       dayOfMonth: 10,
       interval: 12,
-      startDate: date("2026-04-15"),
+      startDate: "2026-04-15",
       account: main,
       accountId: main.id,
     });
@@ -433,7 +429,7 @@ describe("buildDashboardCore", () => {
     const main = account({ balance: 500000 });
     const oldCard = creditCard({ id: "old", name: "Old", account: main, accountId: main.id, settlementDay: 1, dateShiftPolicy: "previous", assumptionAmount: 120000, assumptionEndMonth: "2026-10" });
     const newCard = creditCard({ id: "new", name: "New", account: main, accountId: main.id, settlementDay: 1, assumptionAmount: 120000, assumptionStartMonth: "2026-11" });
-    const novemberBilling = billing({ yearMonth: "2026-11", settlementDate: date("2026-10-31"), items: [billingItem({ creditCardId: oldCard.id, amount: 30000 })] });
+    const novemberBilling = billing({ yearMonth: "2026-11", settlementDate: "2026-10-31", items: [billingItem({ creditCardId: oldCard.id, amount: 30000 })] });
     const result = buildDashboard({ accounts: [main], creditCards: [oldCard, newCard], billings: [novemberBilling], today: "2026-09-01", forecastMonths: 3 });
     expect(forecastEvent(result, "credit-card:old:2026-10")).toMatchObject({ amount: 120000, isAssumption: true });
     expect(result.forecast.some((event) => event.id === "credit-card:new:2026-10")).toBe(false);
@@ -489,7 +485,7 @@ describe("buildDashboardCore", () => {
     });
     const loanItem = loan({
       id: "loan-source",
-      startDate: date("2026-03-13"),
+      startDate: "2026-03-13",
       totalAmount: 600,
       paymentCount: 1,
       account: source,
@@ -906,7 +902,7 @@ describe("buildDashboardCore", () => {
       type: "income",
       amount: 100,
       dayOfMonth: 29,
-      startDate: date("2024-02-29"),
+      startDate: "2024-02-29",
       account: main,
       accountId: main.id,
     });
@@ -933,7 +929,7 @@ describe("buildDashboardCore", () => {
       name: "Core Loan",
       totalAmount: 600,
       paymentCount: 2,
-      startDate: date("2026-03-18"),
+      startDate: "2026-03-18",
       account: main,
       accountId: main.id,
     });
@@ -1000,8 +996,8 @@ describe("buildDashboardCore", () => {
       recurrence: "weekly",
       dayOfMonth: null,
       dayOfWeek: 0,
-      startDate: date("2026-02-15"),
-      endDate: date("2026-02-22"),
+      startDate: "2026-02-15",
+      endDate: "2026-02-22",
       account: main,
       accountId: main.id,
     });
@@ -1150,8 +1146,8 @@ describe("buildDashboardCore", () => {
       dayOfMonth: null,
       dayOfWeek: 0,
       dateShiftPolicy: "previous",
-      startDate: date("2026-05-03"),
-      endDate: date("2026-05-31"),
+      startDate: "2026-05-03",
+      endDate: "2026-05-31",
       account: main,
       accountId: main.id,
     });
@@ -1525,8 +1521,8 @@ describe("buildDashboardCore", () => {
       type: "income" as RecurringItemType,
       amount: 300,
       dayOfMonth: 15,
-      startDate: date("2026-09-15"),
-      endDate: date("2026-09-15"),
+      startDate: "2026-09-15",
+      endDate: "2026-09-15",
       account: main,
       accountId: main.id,
       sortOrder: 1,
@@ -1537,8 +1533,8 @@ describe("buildDashboardCore", () => {
       type: "expense" as RecurringItemType,
       amount: 100,
       dayOfMonth: 20,
-      startDate: date("2026-09-20"),
-      endDate: date("2026-09-20"),
+      startDate: "2026-09-20",
+      endDate: "2026-09-20",
       account: main,
       accountId: main.id,
       sortOrder: 2,
@@ -1549,8 +1545,8 @@ describe("buildDashboardCore", () => {
       type: "transfer" as RecurringItemType,
       amount: 200,
       dayOfMonth: 25,
-      startDate: date("2026-09-25"),
-      endDate: date("2026-09-25"),
+      startDate: "2026-09-25",
+      endDate: "2026-09-25",
       account: main,
       accountId: main.id,
       transferToAccount: other,
@@ -1597,8 +1593,8 @@ describe("buildDashboardCore", () => {
       type: "expense" as RecurringItemType,
       amount: 200,
       dayOfMonth: 10,
-      startDate: date("2026-09-10"),
-      endDate: date("2026-09-10"),
+      startDate: "2026-09-10",
+      endDate: "2026-09-10",
       account: main,
       accountId: main.id,
     });
@@ -1623,8 +1619,8 @@ describe("buildDashboardCore", () => {
       type: "income" as RecurringItemType,
       amount: 500,
       dayOfMonth: 12,
-      startDate: date("2026-09-12"),
-      endDate: date("2026-09-12"),
+      startDate: "2026-09-12",
+      endDate: "2026-09-12",
       account: main,
       accountId: main.id,
     });
@@ -1649,7 +1645,7 @@ describe("buildDashboardCore", () => {
       type: "expense" as RecurringItemType,
       amount: 100,
       dayOfMonth: 1,
-      startDate: date("2026-08-03"),
+      startDate: "2026-08-03",
       endDate: null,
       dateShiftPolicy: "next",
       account: main,
@@ -1677,8 +1673,8 @@ describe("buildDashboardCore", () => {
       type: "transfer" as RecurringItemType,
       amount: 50_000,
       dayOfMonth: 15,
-      startDate: date("2026-09-15"),
-      endDate: date("2026-09-15"),
+      startDate: "2026-09-15",
+      endDate: "2026-09-15",
       account: main,
       accountId: main.id,
       transferToAccount: other,
@@ -1714,8 +1710,8 @@ describe("buildDashboardCore", () => {
       type: "expense" as RecurringItemType,
       amount: 100,
       dayOfMonth: 1,
-      startDate: date("2026-08-01"),
-      endDate: date("2026-08-01"),
+      startDate: "2026-08-01",
+      endDate: "2026-08-01",
       dateShiftPolicy: "previous",
       account: main,
       accountId: main.id,
@@ -1741,8 +1737,8 @@ describe("buildDashboardCore", () => {
       type: "expense" as RecurringItemType,
       amount: 100,
       dayOfMonth: 31,
-      startDate: date("2026-10-31"),
-      endDate: date("2026-10-31"),
+      startDate: "2026-10-31",
+      endDate: "2026-10-31",
       dateShiftPolicy: "next",
       account: main,
       accountId: main.id,
@@ -1768,7 +1764,7 @@ describe("forecast integrity regressions", () => {
       accounts: [main],
       recurringItems: [recurringItem({ id: "r", dayOfMonth: 31, dateShiftPolicy: "next", account: main, accountId: main.id })],
       creditCards: [creditCard({ id: "c", settlementDay: 31, dateShiftPolicy: "next", account: main, accountId: main.id })],
-      loans: [loan({ id: "l", startDate: date("2026-01-31"), paymentCount: 12, totalAmount: 12000, dateShiftPolicy: "next", account: main, accountId: main.id })],
+      loans: [loan({ id: "l", startDate: "2026-01-31", paymentCount: 12, totalAmount: 12000, dateShiftPolicy: "next", account: main, accountId: main.id })],
     };
     const before = buildDashboard({ ...input, today: "2026-05-31" });
     expect(forecastEvent(before, "recurring:r:2026-05").date).toBe("2026-06-01");
@@ -1815,7 +1811,7 @@ it("includes next month's backwards-shifted card and loan while preserving insta
   const result = buildDashboard({
     today: "2026-01-31", accounts: [main],
     creditCards: [creditCard({ id: "c", settlementDay: 1, dateShiftPolicy: "previous", account: main, accountId: main.id })],
-    loans: [loan({ id: "l", startDate: date("2025-12-01"), paymentCount: 3, totalAmount: 1000, dateShiftPolicy: "previous", account: main, accountId: main.id })],
+    loans: [loan({ id: "l", startDate: "2025-12-01", paymentCount: 3, totalAmount: 1000, dateShiftPolicy: "previous", account: main, accountId: main.id })],
   });
   expect(forecastEvent(result, "credit-card:c:2026-02").date).toBe("2026-01-30");
   expect(forecastEvent(result, "loan:l:2026-02")).toMatchObject({ date: "2026-01-30", amount: 333 });

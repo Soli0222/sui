@@ -20,8 +20,8 @@ function defaultYear(): number {
 
 function yearRange(year: number) {
   return {
-    gte: fromDateOnlyString(`${String(year).padStart(4, "0")}-01-01`),
-    lt: fromDateOnlyString(`${String(year + 1).padStart(4, "0")}-01-01`),
+    gte: `${String(year).padStart(4, "0")}-01-01`,
+    lt: `${String(year + 1).padStart(4, "0")}-01-01`,
   };
 }
 
@@ -45,15 +45,17 @@ export const furusatoRoutes = new Hono()
 
       const range = yearRange(year);
       const [salaryRecords, donations, savedInput] = await Promise.all([
-        prisma.salaryRecord.findMany({
-          where: { deletedAt: null, paidOn: range },
-          orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }],
-        }),
-        prisma.donation.findMany({
-          where: { deletedAt: null, donatedOn: range },
-          orderBy: [{ donatedOn: "asc" }, { createdAt: "asc" }],
-        }),
-        prisma.furusatoSimulationInput.findUnique({ where: { year } }),
+        prisma.orm.public.SalaryRecord.where({ deletedAt: null })
+          .where(row => row.paidOn.gte(range.gte))
+          .where(row => row.paidOn.lt(range.lt))
+          .orderBy([row => row.paidOn.asc(), row => row.createdAt.asc()])
+          .all(),
+        prisma.orm.public.Donation.where({ deletedAt: null })
+          .where(row => row.donatedOn.gte(range.gte))
+          .where(row => row.donatedOn.lt(range.lt))
+          .orderBy([row => row.donatedOn.asc(), row => row.createdAt.asc()])
+          .all(),
+        prisma.orm.public.FurusatoSimulationInput.where({ year }).first(),
       ]);
 
       const input = {
@@ -64,8 +66,8 @@ export const furusatoRoutes = new Hono()
 
       const result: FurusatoSimulationResponse = calculateFurusatoSimulation({
         year,
-        salaryRecords,
-        donations,
+        salaryRecords: salaryRecords.map(row => ({ ...row, paidOn: fromDateOnlyString(row.paidOn) })),
+        donations: donations.map(row => ({ ...row, donatedOn: fromDateOnlyString(row.donatedOn) })),
         input,
         referenceDate: fromDateOnlyString(getJstToday()),
       });
@@ -77,8 +79,8 @@ export const furusatoRoutes = new Hono()
   .put("/simulation-input", async (c) => {
     try {
       const body = simulationInputSchema.parse(await c.req.json());
-      const saved = await prisma.furusatoSimulationInput.upsert({
-        where: { year: body.year },
+      const saved = await prisma.orm.public.FurusatoSimulationInput.upsert({
+        conflictOn: ["year"],
         create: body,
         update: {
           expectedBonusGross: body.expectedBonusGross,

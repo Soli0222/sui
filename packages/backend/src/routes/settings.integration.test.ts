@@ -11,9 +11,7 @@ const uiSettingKeys = [
 
 describe("settings routes", () => {
   it("returns built-in defaults when the UI setting rows are missing", async () => {
-    await testPrisma.setting.deleteMany({
-      where: { key: { in: uiSettingKeys } },
-    });
+    await testPrisma.orm.public.Setting.where(row => row.key.in(uiSettingKeys)).deleteAndCount();
 
     const response = await client.get("/api/settings");
 
@@ -25,13 +23,11 @@ describe("settings routes", () => {
   });
 
   it("falls back per key when stored values are unsupported", async () => {
-    await testPrisma.setting.update({
-      where: { key: "ui_dashboard_default_period" },
-      data: { value: "unsupported" },
+    await testPrisma.orm.public.Setting.where({ key: "ui_dashboard_default_period" }).updateFirst({
+      value: "unsupported",
     });
-    await testPrisma.setting.update({
-      where: { key: "ui_transactions_default_period" },
-      data: { value: "custom" },
+    await testPrisma.orm.public.Setting.where({ key: "ui_transactions_default_period" }).updateFirst({
+      value: "custom",
     });
 
     const response = await client.get("/api/settings");
@@ -55,10 +51,9 @@ describe("settings routes", () => {
       transactionsDefaultPeriod: "last1Year",
     });
 
-    const saved = await testPrisma.setting.findMany({
-      where: { key: { in: uiSettingKeys } },
-      orderBy: { key: "asc" },
-    });
+    const saved = await testPrisma.orm.public.Setting.where(row => row.key.in(uiSettingKeys))
+      .orderBy(row => row.key.asc())
+      .all();
     expect(saved.map(({ key, value }) => ({ key, value }))).toEqual([
       { key: "ui_dashboard_default_period", value: "next6Months" },
       { key: "ui_transactions_default_period", value: "last1Year" },

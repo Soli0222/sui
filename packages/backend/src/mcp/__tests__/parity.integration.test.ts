@@ -54,30 +54,50 @@ describe("MCP and API parity", () => {
     await call("create_transaction", {
       accountId: created.id, date: "2026-09-20", type: "expense", description: "食料品", amount: 10000,
     });
-    const before = await testPrisma.transaction.count({ where: { accountId: created.id } });
+    const before = await testPrisma.orm.public.Transaction.where({ accountId: created.id })
+      .aggregate(a => ({ total: a.count() }))
+      .then(row => row.total);
     const update = await call("update_account", {
       id: created.id, name: "生活費", balanceOffset: 0, currencyCode: "JPY",
       exchangeRateToJpy: 1, sortOrder: 0,
     });
     expect(update.data.account).toMatchObject({ id: created.id, balance: 90000 });
-    expect(await testPrisma.transaction.count({ where: { accountId: created.id } })).toBe(before);
-    expect(await api.get(`/api/accounts`)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: created.id, balance: 90000 }),
-    ]));
-    const legacy = await client.callTool({ name: "update_account", arguments: {
-      id: created.id, name: "Ignored", balance: 0, balanceOffset: 100,
-      currencyCode: "JPY", exchangeRateToJpy: 1, sortOrder: 0,
-    } });
+    expect(
+      await testPrisma.orm.public.Transaction.where({ accountId: created.id })
+        .aggregate(a => ({ total: a.count() }))
+        .then(row => row.total),
+    ).toBe(before);
+    expect(await api.get(`/api/accounts`)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: created.id, balance: 90000 })]),
+    );
+    const legacy = await client.callTool({
+      name: "update_account",
+      arguments: {
+        id: created.id,
+        name: "Ignored",
+        balance: 0,
+        balanceOffset: 100,
+        currencyCode: "JPY",
+        exchangeRateToJpy: 1,
+        sortOrder: 0,
+      },
+    });
     expect(legacy.isError).toBe(true);
     expect(JSON.stringify(legacy.content)).toMatch(/reconcile_account.*actualBalance/);
-    expect(await api.get(`/api/accounts`)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: created.id, name: "生活費", balance: 90000, balanceOffset: 0 }),
-    ]));
+    expect(await api.get(`/api/accounts`)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: created.id, name: "生活費", balance: 90000, balanceOffset: 0 }),
+      ]),
+    );
     const reconciliation = await call("reconcile_account", { accountId: created.id, actualBalance: 90000 });
     expect(reconciliation.data).toMatchObject({ diff: 0, adjustment: null,
       account: { id: created.id, balance: 90000 },
     });
-    expect(await testPrisma.transaction.count({ where: { accountId: created.id } })).toBe(before);
+    expect(
+      await testPrisma.orm.public.Transaction.where({ accountId: created.id })
+        .aggregate(a => ({ total: a.count() }))
+        .then(row => row.total),
+    ).toBe(before);
   });
 
   it("matches API people, split, settlement, recurring and monthly subscription results", async () => {

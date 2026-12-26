@@ -299,7 +299,7 @@ export async function runLifecycle({
 
     const generateLock = await acquireNamedLock({ name: "generate", lockRoot, lockPortBase, signal, deps });
     try {
-      await runCommandFn("pnpm", ["--filter", "@sui/db", "exec", "prisma", "generate"], { signal });
+      await runCommandFn("pnpm", ["--filter", "@sui/db", "db:generate"], { signal });
     } finally {
       try {
         await generateLock.release();
@@ -310,7 +310,7 @@ export async function runLifecycle({
     }
 
     if (kind !== "migration") {
-      await runCommandFn("pnpm", ["--filter", "@sui/db", "exec", "prisma", "migrate", "deploy"], { signal });
+      await runCommandFn("pnpm", ["--filter", "@sui/db", "prisma:migrate"], { signal });
     }
 
     if (kind === "e2e") {

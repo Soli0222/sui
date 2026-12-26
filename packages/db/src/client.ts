@@ -1,25 +1,13 @@
-import { PrismaPg } from "@prisma/adapter-pg";
+import postgres, { type PostgresTransactionContext } from "@prisma/orm-postgres/runtime";
+import { contractFromJson } from "@prisma/orm-postgres/static";
+import type { Contract } from "../prisma/contract.d";
+import contractJson from "../prisma/contract.json" with { type: "json" };
 
-import { Prisma, PrismaClient } from "./generated/prisma/client.mts";
+const contract = contractFromJson<Contract>(contractJson);
 
-export type CreatePrismaClientOptions = Omit<Prisma.PrismaClientOptions, "adapter" | "accelerateUrl"> & {
-  databaseUrl?: string;
-};
-
-export function createPrismaAdapter(databaseUrl = process.env.DATABASE_URL) {
-  return new PrismaPg(
-    databaseUrl
-      ? { connectionString: databaseUrl }
-      : {},
-  );
+export function createPrismaClient({ databaseUrl = process.env.DATABASE_URL }: { databaseUrl?: string } = {}) {
+  return postgres({ contract, url: databaseUrl });
 }
 
-export function createPrismaClient({
-  databaseUrl = process.env.DATABASE_URL,
-  ...options
-}: CreatePrismaClientOptions = {}) {
-  return new PrismaClient({
-    ...options,
-    adapter: createPrismaAdapter(databaseUrl),
-  });
-}
+export type PrismaClient = ReturnType<typeof createPrismaClient>;
+export type TransactionClient = PostgresTransactionContext<Contract>;

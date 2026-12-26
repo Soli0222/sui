@@ -217,15 +217,17 @@ describe("dashboard routes", () => {
     expect(dashboard.status).toBe(200);
     expect(body.totalBalance).toBe(110000);
     expect(body.minBalance).toBe(110000);
-    expect(body.forecast).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: forecastEventId,
-        type: "transfer",
-        balance: 110000,
-        accountId: source.id,
-        transferToAccountId: destination.id,
-      }),
-    ]));
+    expect(body.forecast).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: forecastEventId,
+          type: "transfer",
+          balance: 110000,
+          accountId: source.id,
+          transferToAccountId: destination.id,
+        }),
+      ]),
+    );
     expect(body.accountForecasts).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -250,9 +252,9 @@ describe("dashboard routes", () => {
     });
 
     expect(confirm.status).toBe(201);
-    const savedTransaction = await testPrisma.transaction.findFirstOrThrow({
-      where: { forecastEventId },
-    });
+    const savedTransaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId,
+    }).firstOrThrow();
     expect(savedTransaction).toMatchObject({
       accountId: source.id,
       transferToAccountId: destination.id,
@@ -261,14 +263,16 @@ describe("dashboard routes", () => {
     });
 
     const [savedSource, savedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: source.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } }),
+      testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow(),
     ]);
     expect(savedSource.balance).toBe(70000);
     expect(savedDestination.balance).toBe(40000);
 
-    const afterConfirm = await parseJson<{ forecast: Array<{ id: string }> }>(await client.get("/api/dashboard"));
-    expect(afterConfirm.forecast.map((event) => event.id)).not.toContain(forecastEventId);
+    const afterConfirm = await parseJson<{ forecast: Array<{ id: string }> }>(
+      await client.get("/api/dashboard"),
+    );
+    expect(afterConfirm.forecast.map(event => event.id)).not.toContain(forecastEventId);
   });
 
   it("confirms source-only transfer forecast events by decrementing the source account", async () => {
@@ -310,9 +314,9 @@ describe("dashboard routes", () => {
 
     expect(confirm.status).toBe(201);
 
-    const savedTransaction = await testPrisma.transaction.findFirstOrThrow({
-      where: { forecastEventId },
-    });
+    const savedTransaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId,
+    }).firstOrThrow();
     expect(savedTransaction).toMatchObject({
       accountId: source.id,
       transferToAccountId: null,
@@ -320,7 +324,7 @@ describe("dashboard routes", () => {
       amount: 30000,
     });
 
-    const savedSource = await testPrisma.account.findUniqueOrThrow({ where: { id: source.id } });
+    const savedSource = await testPrisma.orm.public.Account.where({ id: source.id }).firstOrThrow();
     expect(savedSource.balance).toBe(70000);
   });
 
@@ -363,9 +367,9 @@ describe("dashboard routes", () => {
 
     expect(confirm.status).toBe(201);
 
-    const savedTransaction = await testPrisma.transaction.findFirstOrThrow({
-      where: { forecastEventId },
-    });
+    const savedTransaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId,
+    }).firstOrThrow();
     expect(savedTransaction).toMatchObject({
       accountId: null,
       transferToAccountId: destination.id,
@@ -373,7 +377,7 @@ describe("dashboard routes", () => {
       amount: 30000,
     });
 
-    const savedDestination = await testPrisma.account.findUniqueOrThrow({ where: { id: destination.id } });
+    const savedDestination = await testPrisma.orm.public.Account.where({ id: destination.id }).firstOrThrow();
     expect(savedDestination.balance).toBe(40000);
   });
 
@@ -381,18 +385,16 @@ describe("dashboard routes", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-14T00:00:00.000Z"));
 
-    const transfer = await testPrisma.recurringItem.create({
-      data: {
-        name: "No Accounts",
-        type: "transfer",
-        amount: 10000,
-        recurrence: "monthly",
-        dayOfMonth: 20,
-        accountId: null,
-        transferToAccountId: null,
-        enabled: true,
-        sortOrder: 1,
-      },
+    const transfer = await testPrisma.orm.public.RecurringItem.create({
+      name: "No Accounts",
+      type: "transfer",
+      amount: 10000,
+      recurrence: "monthly",
+      dayOfMonth: 20,
+      accountId: null,
+      transferToAccountId: null,
+      enabled: true,
+      sortOrder: 1,
     });
     const forecastEventId = `recurring:${transfer.id}:2026-03`;
 
@@ -516,11 +518,11 @@ describe("dashboard routes", () => {
 
     expect(response.status).toBe(200);
     expect(body.totalBalance).toBe(100000);
-    expect(body.forecast.some((event) => event.id === `recurring:${recurring.id}:2026-05`)).toBe(false);
+    expect(body.forecast.some(event => event.id === `recurring:${recurring.id}:2026-05`)).toBe(false);
 
-    const transaction = await testPrisma.transaction.findUnique({
-      where: { forecastEventId: `recurring:${recurring.id}:2026-05` },
-    });
+    const transaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId: `recurring:${recurring.id}:2026-05`,
+    }).first();
     expect(transaction).toBeNull();
   });
 
@@ -572,9 +574,7 @@ describe("dashboard routes", () => {
       ]),
     );
 
-    const savedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const savedAccount = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(savedAccount.balance).toBe(100000);
     expect(savedAccount.balanceOffset).toBe(40000);
   });
@@ -1066,8 +1066,18 @@ describe("dashboard routes", () => {
       cardAssumptionOverrides: [{ creditCardId: card.id, assumptionAmount: 5000 }],
     });
     const body = await parseJson<{
-      baseline: { minBalance: number; minBalanceDate: string | null; finalBalance: number; warningAccountCount: number };
-      simulated: { minBalance: number; minBalanceDate: string | null; finalBalance: number; warningAccountCount: number };
+      baseline: {
+        minBalance: number;
+        minBalanceDate: string | null;
+        finalBalance: number;
+        warningAccountCount: number;
+      };
+      simulated: {
+        minBalance: number;
+        minBalanceDate: string | null;
+        finalBalance: number;
+        warningAccountCount: number;
+      };
       delta: { minBalance: number; finalBalance: number; warningAccountCount: number };
     }>(response);
 
@@ -1102,9 +1112,9 @@ describe("dashboard routes", () => {
     );
 
     const [savedAccount, savedCard, transactionCount] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: account.id } }),
-      testPrisma.creditCard.findUniqueOrThrow({ where: { id: card.id } }),
-      testPrisma.transaction.count(),
+      testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow(),
+      testPrisma.orm.public.CreditCard.where({ id: card.id }).firstOrThrow(),
+      testPrisma.orm.public.Transaction.aggregate(a => ({ total: a.count() })).then(row => row.total),
     ]);
     expect(savedAccount.balance).toBe(50000);
     expect(savedCard.assumptionAmount).toBe(10000);
@@ -1156,14 +1166,12 @@ describe("dashboard routes", () => {
 
     expect(response.status).toBe(201);
 
-    const savedTransaction = await testPrisma.transaction.findFirstOrThrow({
-      where: { forecastEventId: `recurring:${recurring.id}:2026-03` },
-    });
+    const savedTransaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId: `recurring:${recurring.id}:2026-03`,
+    }).firstOrThrow();
     expect(savedTransaction.amount).toBe(500);
 
-    const updatedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const updatedAccount = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(updatedAccount.balance).toBe(1500);
   });
 
@@ -1247,8 +1255,8 @@ describe("dashboard routes", () => {
     expect(response.status).toBe(200);
 
     // Past events should NOT appear in forecast
-    expect(body.forecast.some((e) => e.id === `recurring:${rent.id}:2026-03`)).toBe(false);
-    expect(body.forecast.some((e) => e.id === `recurring:${salary.id}:2026-03`)).toBe(false);
+    expect(body.forecast.some(e => e.id === `recurring:${rent.id}:2026-03`)).toBe(false);
+    expect(body.forecast.some(e => e.id === `recurring:${salary.id}:2026-03`)).toBe(false);
     expect(body.overdueForecast).toEqual([
       expect.objectContaining({
         id: `recurring:${rent.id}:2026-03`,
@@ -1265,29 +1273,23 @@ describe("dashboard routes", () => {
     ]);
 
     // Future event should appear
-    expect(body.forecast.some((e) => e.id === `recurring:${insurance.id}:2026-03`)).toBe(true);
+    expect(body.forecast.some(e => e.id === `recurring:${insurance.id}:2026-03`)).toBe(true);
 
     // GET should not mutate the current account balance.
     expect(body.totalBalance).toBe(500000);
 
-    const autoConfirmedTransactions = await testPrisma.transaction.findMany({
-      where: {
-        forecastEventId: {
-          in: [`recurring:${rent.id}:2026-03`, `recurring:${salary.id}:2026-03`],
-        },
-      },
-    });
+    const autoConfirmedTransactions = await testPrisma.orm.public.Transaction.where(row =>
+      row.forecastEventId.in([`recurring:${rent.id}:2026-03`, `recurring:${salary.id}:2026-03`]),
+    ).all();
     expect(autoConfirmedTransactions).toHaveLength(0);
 
-    const savedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: account.id },
-    });
+    const savedAccount = await testPrisma.orm.public.Account.where({ id: account.id }).firstOrThrow();
     expect(savedAccount.balance).toBe(500000);
 
     const eventsResponse = await client.get("/api/dashboard/events?months=1");
     const eventsBody = await parseJson<{ forecast: Array<{ id: string }> }>(eventsResponse);
-    expect(eventsBody.forecast.some((e) => e.id === `recurring:${rent.id}:2026-03`)).toBe(false);
-    expect(eventsBody.forecast.some((e) => e.id === `recurring:${salary.id}:2026-03`)).toBe(false);
+    expect(eventsBody.forecast.some(e => e.id === `recurring:${rent.id}:2026-03`)).toBe(false);
+    expect(eventsBody.forecast.some(e => e.id === `recurring:${salary.id}:2026-03`)).toBe(false);
   });
 
   it("confirms an overdue forecast event with an edited amount and account", async () => {
@@ -1321,19 +1323,19 @@ describe("dashboard routes", () => {
 
     expect(response.status).toBe(201);
 
-    const savedTransaction = await testPrisma.transaction.findFirstOrThrow({
-      where: { forecastEventId: `recurring:${rent.id}:2026-03` },
-    });
+    const savedTransaction = await testPrisma.orm.public.Transaction.where({
+      forecastEventId: `recurring:${rent.id}:2026-03`,
+    }).firstOrThrow();
     expect(savedTransaction.accountId).toBe(targetAccount.id);
     expect(savedTransaction.amount).toBe(75000);
-    expect(savedTransaction.date.toISOString().slice(0, 10)).toBe("2026-03-10");
+    expect(savedTransaction.date).toBe("2026-03-10");
 
-    const savedSourceAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: sourceAccount.id },
-    });
-    const savedTargetAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: targetAccount.id },
-    });
+    const savedSourceAccount = await testPrisma.orm.public.Account.where({
+      id: sourceAccount.id,
+    }).firstOrThrow();
+    const savedTargetAccount = await testPrisma.orm.public.Account.where({
+      id: targetAccount.id,
+    }).firstOrThrow();
     expect(savedSourceAccount.balance).toBe(500000);
     expect(savedTargetAccount.balance).toBe(25000);
 
@@ -1433,9 +1435,7 @@ describe("dashboard routes", () => {
     expect(body.currencyCode).toBe("USD");
     expect(body.accountName).toBe("USD Wallet");
 
-    const updatedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: usdAccount.id },
-    });
+    const updatedAccount = await testPrisma.orm.public.Account.where({ id: usdAccount.id }).firstOrThrow();
     expect(updatedAccount.balance).toBe(75000);
   });
 
@@ -1479,9 +1479,7 @@ describe("dashboard routes", () => {
     expect(body.accountId).toBe(usdAccount.id);
     expect(body.transferToAccountId).toBeNull();
 
-    const updatedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: usdAccount.id },
-    });
+    const updatedAccount = await testPrisma.orm.public.Account.where({ id: usdAccount.id }).firstOrThrow();
     expect(updatedAccount.balance).toBe(75000);
   });
 
@@ -1525,9 +1523,7 @@ describe("dashboard routes", () => {
     expect(body.accountId).toBeNull();
     expect(body.transferToAccountId).toBe(usdAccount.id);
 
-    const updatedAccount = await testPrisma.account.findUniqueOrThrow({
-      where: { id: usdAccount.id },
-    });
+    const updatedAccount = await testPrisma.orm.public.Account.where({ id: usdAccount.id }).firstOrThrow();
     expect(updatedAccount.balance).toBe(125000);
   });
 
@@ -1579,8 +1575,8 @@ describe("dashboard routes", () => {
     expect(body.transferToAccountId).toBe(usdDestination.id);
 
     const [updatedSource, updatedDestination] = await Promise.all([
-      testPrisma.account.findUniqueOrThrow({ where: { id: usdSource.id } }),
-      testPrisma.account.findUniqueOrThrow({ where: { id: usdDestination.id } }),
+      testPrisma.orm.public.Account.where({ id: usdSource.id }).firstOrThrow(),
+      testPrisma.orm.public.Account.where({ id: usdDestination.id }).firstOrThrow(),
     ]);
     expect(updatedSource.balance).toBe(75000);
     expect(updatedDestination.balance).toBe(75000);

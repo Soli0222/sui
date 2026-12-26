@@ -1,16 +1,14 @@
-import type { PrismaClient, Prisma } from "@sui/db";
+import type { PrismaClient, Shape, Models } from "@sui/db";
 import type { CreateSettlementPayload, SettlementListItem, SettlementsResponse } from "@sui/shared";
 import { BadRequestError, NotFoundError } from "../lib/http";
-import { fromDateOnlyString, isDateString } from "../lib/dates";
+import { isDateString } from "../lib/dates";
 
 export async function createSettlement(
   prisma: PrismaClient,
   input: CreateSettlementPayload,
 ): Promise<SettlementListItem> {
-  return prisma.$transaction(async (tx) => {
-    const person = await tx.person.findFirst({
-      where: { id: input.personId, deletedAt: null },
-    });
+  return prisma.transaction(async (tx) => {
+    const person = await tx.orm.public.Person.where({ id: input.personId, deletedAt: null }).first();
     if (!person) {
       throw new BadRequestError("Person not found");
     }
@@ -25,10 +23,11 @@ export async function createSettlement(
       throw new BadRequestError("Duplicate share in allocations");
     }
 
-    const shares = await tx.splitShare.findMany({
-      where: { id: { in: shareIds } },
-      include: { person: true, split: true, allocations: true },
-    });
+    const shares = await tx.orm.public.SplitShare.where(row => row.id.in(shareIds))
+      .include("person")
+      .include("split")
+      .include("allocations")
+      .all();
     if (shares.length !== shareIds.length) {
       throw new BadRequestError("One or more shares not found");
     }
@@ -39,16 +38,16 @@ export async function createSettlement(
       }
     }
 
-    let transactionDate: Date;
+    let transactionDate: string;
 
     if (input.kind === "transaction") {
       if (!input.transactionId) {
         throw new BadRequestError("transactionId is required for transaction settlement");
       }
-      const transaction = await tx.transaction.findUnique({
-        where: { id: input.transactionId },
-        include: { account: true, transferToAccount: true },
-      });
+      const transaction = await tx.orm.public.Transaction.where({ id: input.transactionId })
+        .include("account")
+        .include("transferToAccount")
+        .first();
       if (!transaction || transaction.deletedAt) {
         throw new BadRequestError("Transaction not found");
       }
@@ -62,11 +61,11 @@ export async function createSettlement(
 
       transactionDate = transaction.date;
 
-      const existingAllocations = await tx.settlementAllocation.aggregate({
-        where: { settlement: { transactionId: input.transactionId } },
-        _sum: { amount: true },
-      });
-      const existingAmount = existingAllocations._sum.amount ?? 0;
+      const settlements = await tx.orm.public.Settlement.where({ transactionId: input.transactionId })
+        .include("allocations", rows => rows.select("amount"))
+        .all();
+      const existingAmount = settlements.flatMap(row => row.allocations)
+        .reduce((sum, allocation) => sum + allocation.amount, 0);
       const newAmount = input.allocations.reduce((sum, allocation) => sum + allocation.amount, 0);
       if (existingAmount + newAmount > transaction.amount) {
         throw new BadRequestError("Settlement allocations exceed transaction amount");
@@ -75,7 +74,7 @@ export async function createSettlement(
       if (!input.date || !isDateString(input.date)) {
         throw new BadRequestError("date is required for offset settlement");
       }
-      transactionDate = fromDateOnlyString(input.date);
+      transactionDate = input.date;
     }
 
     for (const allocation of input.allocations) {
@@ -92,38 +91,35 @@ export async function createSettlement(
       }
     }
 
-    const settlement = await tx.settlement.create({
-      data: {
+    const settlement = await tx.orm.public.Settlement.include("person")
+      .include("transaction")
+      .include("allocations")
+      .create({
         kind: input.kind,
         personId: input.personId,
         transactionId: input.transactionId ?? null,
         date: transactionDate,
         note: input.note ?? null,
-        allocations: {
-          create: input.allocations.map((allocation) => ({
-            shareId: allocation.shareId,
-            amount: allocation.amount,
-          })),
-        },
-      },
-      include: {
-        person: true,
-        transaction: true,
-        allocations: true,
-      },
-    });
+        allocations: rows =>
+          rows.create(
+            input.allocations.map(allocation => ({
+              shareId: allocation.shareId,
+              amount: allocation.amount,
+            })),
+          ),
+      });
 
     return buildSettlementListItem(settlement);
   });
 }
 
 export async function deleteSettlement(prisma: PrismaClient, id: string): Promise<void> {
-  return prisma.$transaction(async (tx) => {
-    const settlement = await tx.settlement.findUnique({ where: { id } });
+  return prisma.transaction(async (tx) => {
+    const settlement = await tx.orm.public.Settlement.where({ id }).first();
     if (!settlement) {
       throw new NotFoundError("Settlement not found");
     }
-    await tx.settlement.delete({ where: { id } });
+    await tx.orm.public.Settlement.where({ id }).deleteFirst();
   });
 }
 
@@ -131,28 +127,24 @@ export async function listSettlements(
   prisma: PrismaClient,
   filters: { personId?: string; transactionId?: string } = {},
 ): Promise<SettlementsResponse> {
-  const where: Prisma.SettlementWhereInput = {};
-  if (filters.personId) {
-    where.personId = filters.personId;
-  }
-  if (filters.transactionId) {
-    where.transactionId = filters.transactionId;
-  }
-
-  const settlements = await prisma.settlement.findMany({
-    where,
-    include: { person: true, transaction: true, allocations: true },
-    orderBy: { date: "desc" },
-  });
+  const { personId, transactionId } = filters;
+  const settlements = await prisma.orm.public.Settlement.with(q => personId && q.where({ personId }))
+    .with(q => transactionId && q.where({ transactionId }))
+    .orderBy(row => row.date.desc())
+    .include("person")
+    .include("transaction")
+    .include("allocations")
+    .all();
 
   return settlements.map((settlement) => buildSettlementListItem(settlement));
 }
 
 export async function getSettlement(prisma: PrismaClient, id: string): Promise<SettlementListItem | null> {
-  const settlement = await prisma.settlement.findUnique({
-    where: { id },
-    include: { person: true, transaction: true, allocations: true },
-  });
+  const settlement = await prisma.orm.public.Settlement.where({ id })
+    .include("person")
+    .include("transaction")
+    .include("allocations")
+    .first();
   if (!settlement) {
     return null;
   }
@@ -160,7 +152,7 @@ export async function getSettlement(prisma: PrismaClient, id: string): Promise<S
 }
 
 function buildSettlementListItem(
-  settlement: Prisma.SettlementGetPayload<{ include: { person: true; transaction: true; allocations: true } }>,
+  settlement: Shape<Models.public_Settlement, { "+": "person" | "transaction" | "allocations" }>,
 ): SettlementListItem {
   return {
     id: settlement.id,
@@ -169,7 +161,7 @@ function buildSettlementListItem(
     personName: settlement.person.name,
     transactionId: settlement.transactionId,
     transactionDescription: settlement.transaction?.description ?? null,
-    date: settlement.date.toISOString().slice(0, 10),
+    date: settlement.date,
     note: settlement.note,
     createdAt: settlement.createdAt.toISOString(),
     allocations: settlement.allocations.map((allocation) => ({

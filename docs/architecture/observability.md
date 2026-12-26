@@ -16,7 +16,7 @@ generated: { by: codex/gpt-6, at: 2026-10-24T04:13:31Z }
 
 アプリ側はこの二つを起動の可否にしか使わず、送信先の解決は `OTLPTraceExporter` に委ねる。SDK は `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` を優先し、こちらはそのまま、`OTEL_EXPORTER_OTLP_ENDPOINT` には `/v1/traces` を追記して使う。
 
-自動計装は Prisma だけである。HTTP 側は `/api/*` のミドルウェアでスパンを張る。名前は `GET /api/accounts/:id` のようなルートパターン、属性はメソッド、パス、ルート、HTTP status を使う。例外と 5xx は `ERROR` とする。親コンテキストはリクエストヘッダから取り出す。
+DB の自動計装には PostgreSQL ドライバーの pg を使う。HTTP 側は `/api/*` のミドルウェアでスパンを張る。名前は `GET /api/accounts/:id` のようなルートパターン、属性はメソッド、パス、ルート、HTTP status を使う。例外と 5xx は `ERROR` とする。親コンテキストはリクエストヘッダから取り出す。
 
 # 通常ログと監査イベント
 

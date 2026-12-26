@@ -13,6 +13,8 @@ export default tseslint.config(
       "**/.prisma/**",
       "**/test-results/**",
       "**/playwright-report/**",
+      "packages/db/prisma/contract.d.ts",
+      "packages/db/migrations/**",
       "packages/backend/src/generated/**",
     ],
   },

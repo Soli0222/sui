@@ -46,10 +46,10 @@ const scenarios: Scenario[] = [
   },
 ];
 
-const prisma = createPrismaClient({ log: ["error"] });
+const prisma = createPrismaClient();
 
 function fixedDate(yearMonth: string, day: number) {
-  return new Date(`${yearMonth}-${String(day).padStart(2, "0")}T00:00:00.000Z`);
+  return `${yearMonth}-${String(day).padStart(2, "0")}`;
 }
 
 async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
@@ -57,17 +57,17 @@ async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
   const currentYearMonth = getCurrentYearMonth(getJstToday());
   const firstForecastYearMonth = addMonthsToYearMonth(currentYearMonth, 1);
 
-  const accounts = await prismaClient.account.createManyAndReturn({
-    data: Array.from({ length: scenario.accounts }, (_, index) => ({
+  const accounts = await prismaClient.orm.public.Account.createAll(
+    Array.from({ length: scenario.accounts }, (_, index) => ({
       name: `Performance Account ${index + 1}`,
       balance: 1_000_000 + index * 10_000,
       balanceOffset: index % 4 === 0 ? 50_000 : 0,
       sortOrder: index,
     })),
-  });
+  );
 
-  await prismaClient.recurringItem.createMany({
-    data: Array.from({ length: scenario.recurringItems }, (_, index) => {
+  await prismaClient.orm.public.RecurringItem.createAndCount(
+    Array.from({ length: scenario.recurringItems }, (_, index) => {
       const account = accounts[index % accounts.length];
       return {
         name: `Recurring ${index + 1}`,
@@ -81,10 +81,10 @@ async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
         sortOrder: index,
       };
     }),
-  });
+  );
 
-  const creditCards = await prismaClient.creditCard.createManyAndReturn({
-    data: Array.from({ length: scenario.creditCards }, (_, index) => {
+  const creditCards = await prismaClient.orm.public.CreditCard.createAll(
+    Array.from({ length: scenario.creditCards }, (_, index) => {
       const account = accounts[index % accounts.length];
       return {
         name: `Performance Card ${index + 1}`,
@@ -94,35 +94,35 @@ async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
         sortOrder: index,
       };
     }),
-  });
-  // CI copies this benchmark into the base checkout, whose Prisma client may
-  // predate assumption periods. Its forecast still uses assumptionAmount.
-  if (prismaClient.creditCardAssumption) {
-    await prismaClient.creditCardAssumption.createMany({
-      data: creditCards.map((card) => ({ creditCardId: card.id, amount: card.assumptionAmount, startMonth: null, endMonth: null, sortOrder: 0 })),
-    });
-  }
+  );
+  await prismaClient.orm.public.CreditCardAssumption.createAndCount(
+    creditCards.map(card => ({
+      creditCardId: card.id,
+      amount: card.assumptionAmount,
+      startMonth: null,
+      endMonth: null,
+      sortOrder: 0,
+    })),
+  );
 
   for (let monthOffset = 0; monthOffset < 3; monthOffset += 1) {
     const yearMonth = addMonthsToYearMonth(firstForecastYearMonth, monthOffset);
-    const billing = await prismaClient.creditCardBilling.create({
-      data: {
-        yearMonth,
-        settlementDate: fixedDate(yearMonth, 27),
-      },
+    const billing = await prismaClient.orm.public.CreditCardBilling.create({
+      yearMonth,
+      settlementDate: fixedDate(yearMonth, 27),
     });
 
-    await prismaClient.creditCardItem.createMany({
-      data: creditCards.map((card, index) => ({
+    await prismaClient.orm.public.CreditCardItem.createAndCount(
+      creditCards.map((card, index) => ({
         billingId: billing.id,
         creditCardId: card.id,
         amount: 3_000 + ((index + monthOffset) % 25) * 700,
       })),
-    });
+    );
   }
 
-  await prismaClient.loan.createMany({
-    data: Array.from({ length: scenario.loans }, (_, index) => {
+  await prismaClient.orm.public.Loan.createAndCount(
+    Array.from({ length: scenario.loans }, (_, index) => {
       const account = accounts[index % accounts.length];
       return {
         name: `Performance Loan ${index + 1}`,
@@ -132,13 +132,13 @@ async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
         accountId: account?.id ?? null,
       };
     }),
-  });
+  );
 
   const transactionBatchSize = 1_000;
   for (let offset = 0; offset < scenario.confirmedTransactions; offset += transactionBatchSize) {
     const size = Math.min(transactionBatchSize, scenario.confirmedTransactions - offset);
-    await prismaClient.transaction.createMany({
-      data: Array.from({ length: size }, (_, batchIndex) => {
+    await prismaClient.orm.public.Transaction.createAndCount(
+      Array.from({ length: size }, (_, batchIndex) => {
         const index = offset + batchIndex;
         const account = accounts[index % accounts.length];
         return {
@@ -150,14 +150,14 @@ async function seedScenario(prismaClient: PrismaClient, scenario: Scenario) {
           amount: 500 + (index % 20) * 100,
         };
       }),
-    });
+    );
   }
 }
 
 describe("dashboard performance", () => {
   afterAll(async () => {
     await writePerformanceReport();
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   for (const scenario of scenarios) {

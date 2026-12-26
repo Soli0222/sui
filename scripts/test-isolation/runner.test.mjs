@@ -444,10 +444,10 @@ describe("runner lifecycle", () => {
       if (command === "pnpm" && args.includes("test:integration:run")) {
         return;
       }
-      if (command === "pnpm" && args.join(" ").includes("prisma generate")) {
+      if (command === "pnpm" && args.join(" ").includes("db:generate")) {
         return;
       }
-      if (command === "pnpm" && args.join(" ").includes("prisma migrate")) {
+      if (command === "pnpm" && args.join(" ").includes("prisma:migrate")) {
         return;
       }
       if (command === "docker") {

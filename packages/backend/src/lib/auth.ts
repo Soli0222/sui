@@ -1,3 +1,4 @@
+import { or } from "@sui/db";
 import { createHash, randomBytes } from "node:crypto";
 import { setCookie } from "hono/cookie";
 import type { Context } from "hono";
@@ -91,17 +92,15 @@ export async function createAuthSession({ issuer, subject, email, emailVerified,
   const expiresAt = new Date(now + SESSION_LIFETIME_MS);
   const maxExpiresAt = new Date(now + MAX_SESSION_LIFETIME_MS);
   const verified = emailVerified === true && typeof email === "string";
-  const session = await prisma.authSession.create({
-    data: {
-      tokenHash: hashToken(token),
-      issuer,
-      subject,
-      email: verified ? email.toLowerCase() : null,
-      emailVerified: verified,
-      userAgent,
-      expiresAt,
-      maxExpiresAt,
-    },
+  const session = await prisma.orm.public.AuthSession.create({
+    tokenHash: hashToken(token),
+    issuer,
+    subject,
+    email: verified ? email.toLowerCase() : null,
+    emailVerified: verified,
+    userAgent,
+    expiresAt,
+    maxExpiresAt,
   });
   return { token, session };
 }
@@ -124,9 +123,7 @@ function isSessionAllowed(session: AuthSession, oidc: OidcConfig) {
 
 export async function verifyAuthSession(token: string): Promise<{ session: AuthSession; extended: boolean } | null> {
   const tokenHash = hashToken(token);
-  const session = await prisma.authSession.findUnique({
-    where: { tokenHash },
-  });
+  const session = await prisma.orm.public.AuthSession.where({ tokenHash }).first();
   const now = new Date();
   if (!session || session.expiresAt <= now || session.maxExpiresAt <= now) {
     return null;
@@ -142,13 +139,11 @@ export async function verifyAuthSession(token: string): Promise<{ session: AuthS
   const shouldExtend = session.lastUsedAt.getTime() + API_TOKEN_LAST_USED_THROTTLE_MS <= now.getTime();
 
   if (shouldExtend) {
-    const updated = await prisma.authSession.update({
-      where: { id: session.id },
-      data: {
-        lastUsedAt: now,
-        expiresAt: cappedExpiresAt,
-      },
+    const updated = await prisma.orm.public.AuthSession.where({ id: session.id }).updateFirst({
+      lastUsedAt: now,
+      expiresAt: cappedExpiresAt,
     });
+    if (!updated) return null;
     return { session: updated, extended: cappedExpiresAt.getTime() > session.expiresAt.getTime() };
   }
 
@@ -156,117 +151,79 @@ export async function verifyAuthSession(token: string): Promise<{ session: AuthS
 }
 
 export async function deleteAuthSession(token: string) {
-  const session = await prisma.authSession.findUnique({
-    where: { tokenHash: hashToken(token) },
-  });
+  const session = await prisma.orm.public.AuthSession.where({ tokenHash: hashToken(token) }).first();
   if (session) {
-    await prisma.authSession.delete({ where: { id: session.id } });
+    await prisma.orm.public.AuthSession.where({ id: session.id }).deleteFirst();
   }
   return session;
 }
 
 export async function deleteAuthSessionById(id: string, issuer: string, subject: string) {
-  const { count } = await prisma.authSession.deleteMany({
-    where: { id, issuer, subject },
-  });
+  const count = await prisma.orm.public.AuthSession.where({ id, issuer, subject }).deleteAndCount();
   return count > 0;
 }
 
 export async function createApiTokenRecord(name: string, readOnly = false) {
   const token = generateApiToken();
-  const record = await prisma.apiToken.create({
-    data: {
-      name,
-      tokenHash: hashToken(token),
-      readOnly,
-    },
+  const record = await prisma.orm.public.ApiToken.create({
+    name,
+    tokenHash: hashToken(token),
+    readOnly,
   });
   return { token, record };
 }
 
 export async function verifyApiToken(token: string) {
-  const record = await prisma.apiToken.findUnique({
-    where: { tokenHash: hashToken(token) },
-  });
+  const record = await prisma.orm.public.ApiToken.where({ tokenHash: hashToken(token) }).first();
   if (!record || record.revokedAt) {
     return null;
   }
 
   const now = new Date();
   if (!record.lastUsedAt || record.lastUsedAt.getTime() + API_TOKEN_LAST_USED_THROTTLE_MS <= now.getTime()) {
-    await prisma.apiToken.update({
-      where: { id: record.id },
-      data: { lastUsedAt: now },
-    });
+    await prisma.orm.public.ApiToken.where({ id: record.id }).updateFirst({ lastUsedAt: now });
   }
 
   return record;
 }
 
 export async function revokeApiToken(id: string) {
-  const record = await prisma.apiToken.findUnique({ where: { id } });
+  const record = await prisma.orm.public.ApiToken.where({ id }).first();
   if (!record) {
     return null;
   }
-  return prisma.apiToken.update({
-    where: { id },
-    data: { revokedAt: new Date() },
-  });
+  return prisma.orm.public.ApiToken.where({ id }).updateFirst({ revokedAt: new Date() });
 }
 
 export async function listApiTokens() {
-  const records = await prisma.apiToken.findMany({
-    where: { revokedAt: null },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      readOnly: true,
-      lastUsedAt: true,
-      createdAt: true,
-    },
-  });
+  const records = await prisma.orm.public.ApiToken.where({ revokedAt: null })
+    .orderBy(row => row.createdAt.desc())
+    .select("id", "name", "readOnly", "lastUsedAt", "createdAt")
+    .all();
   return records;
 }
 
 export async function cleanupExpiredSessions() {
   const now = new Date();
-  await prisma.authSession.deleteMany({
-    where: { OR: [{ expiresAt: { lte: now } }, { maxExpiresAt: { lte: now } }] },
-  });
+  await prisma.orm.public.AuthSession.where(row =>
+    or(row.expiresAt.lte(now), row.maxExpiresAt.lte(now)),
+  ).deleteAndCount();
 }
 
 export async function listAuthSessions(issuer: string, subject: string) {
   const now = new Date();
-  return prisma.authSession.findMany({
-    where: {
-      issuer,
-      subject,
-      expiresAt: { gt: now },
-      maxExpiresAt: { gt: now },
-    },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      issuer: true,
-      subject: true,
-      userAgent: true,
-      expiresAt: true,
-      maxExpiresAt: true,
-      lastUsedAt: true,
-      createdAt: true,
-    },
-  });
+  return prisma.orm.public.AuthSession.where({ issuer, subject })
+    .where(row => row.expiresAt.gt(now))
+    .where(row => row.maxExpiresAt.gt(now))
+    .orderBy(row => row.createdAt.desc())
+    .select("id", "issuer", "subject", "userAgent", "expiresAt", "maxExpiresAt", "lastUsedAt", "createdAt")
+    .all();
 }
 
 export async function getAuthSessionByIdForSubject(id: string, issuer: string, subject: string) {
-  return prisma.authSession.findFirst({
-    where: { id, issuer, subject },
-  });
+  return prisma.orm.public.AuthSession.where({ id, issuer, subject }).first();
 }
 
 export async function revokeAuthSessions(issuer: string, subject: string) {
-  return prisma.authSession.deleteMany({
-    where: { issuer, subject },
-  });
+  return prisma.orm.public.AuthSession.where({ issuer, subject }).deleteAndCount();
 }

@@ -12,6 +12,8 @@ playwright/.auth/*.json
 playwright-report
 **/performance-results/*
 !performance-results/.gitkeep
+packages/db/prisma/contract.json
+packages/db/prisma/contract.d.ts
 packages/db/generated
 packages/db/src/generated
 packages/db/prisma/dev.db

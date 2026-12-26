@@ -8,36 +8,31 @@ export { applyEvent, sortEvents } from "./forecast-core";
 
 export type DashboardCoreData = Omit<BuildDashboardCoreInput, "today" | "forecastMonths" | "applyOffset">;
 
-export async function loadDashboardCoreData(prisma: Pick<PrismaClient, "account" | "recurringItem" | "creditCard" | "creditCardBilling" | "loan" | "transaction">): Promise<DashboardCoreData> {
-  const [accounts, recurringItems, creditCards, billings, loans, confirmedTransactions] =
-    await Promise.all([
-      prisma.account.findMany({
-        where: { deletedAt: null },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.recurringItem.findMany({
-        where: { deletedAt: null, enabled: true },
-        include: { account: true, transferToAccount: true, amountChanges: { orderBy: { effectiveFrom: "asc" } } },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.creditCard.findMany({
-        where: { deletedAt: null },
-        include: { account: true, assumptions: { orderBy: { sortOrder: "asc" } } },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.creditCardBilling.findMany({
-        include: { items: true },
-      }),
-      prisma.loan.findMany({
-        where: { deletedAt: null },
-        include: { account: true },
-        orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
-      }),
-      prisma.transaction.findMany({
-        where: { forecastEventId: { not: null } },
-        select: { forecastEventId: true, amount: true },
-      }),
-    ]);
+export async function loadDashboardCoreData(prisma: Pick<PrismaClient, "orm">): Promise<DashboardCoreData> {
+  const [accounts, recurringItems, creditCards, billings, loans, confirmedTransactions] = await Promise.all([
+    prisma.orm.public.Account.where({ deletedAt: null })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .all(),
+    prisma.orm.public.RecurringItem.where({ deletedAt: null, enabled: true })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .include("account")
+      .include("transferToAccount")
+      .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
+      .all(),
+    prisma.orm.public.CreditCard.where({ deletedAt: null })
+      .orderBy([row => row.sortOrder.asc(), row => row.createdAt.asc()])
+      .include("account")
+      .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
+      .all(),
+    prisma.orm.public.CreditCardBilling.include("items").all(),
+    prisma.orm.public.Loan.where({ deletedAt: null })
+      .orderBy([row => row.startDate.asc(), row => row.createdAt.asc()])
+      .include("account")
+      .all(),
+    prisma.orm.public.Transaction.where(row => row.forecastEventId.isNotNull())
+      .select("forecastEventId", "amount")
+      .all(),
+  ]);
 
   return {
     accounts,

@@ -1,4 +1,4 @@
-import type { Prisma, TransactionType } from "@sui/db";
+import type { TransactionType, TransactionClient } from "@sui/db";
 import { BadRequestError } from "../lib/http";
 
 type LedgerEntry = {
@@ -20,8 +20,10 @@ export function balanceEffects(entry: LedgerEntry): Array<{ accountId: string; d
   return [{ accountId: entry.accountId, delta: entry.type === "expense" ? -entry.amount : entry.amount }];
 }
 
-export async function applyBalanceEffects(tx: Prisma.TransactionClient, entry: LedgerEntry, direction: 1 | -1 = 1) {
+export async function applyBalanceEffects(tx: TransactionClient, entry: LedgerEntry, direction: 1 | -1 = 1) {
   for (const { accountId, delta } of balanceEffects(entry)) {
-    await tx.account.update({ where: { id: accountId }, data: { balance: { increment: delta * direction } } });
+    await tx.orm.public.Account.where({ id: accountId }).updateFirst((row, { fns }) => ({
+      balance: fns.raw`${row.balance} + ${delta * direction}::int`.returns("pg/int4@1"),
+    }));
   }
 }

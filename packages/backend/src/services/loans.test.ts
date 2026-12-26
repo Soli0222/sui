@@ -7,7 +7,7 @@ function createLoan(overrides: Partial<Loan> = {}): Loan {
     id: "loan-1",
     name: "Car Loan",
     totalAmount: 1000,
-    startDate: new Date("2026-01-15T00:00:00.000Z"),
+    startDate: "2026-01-15",
     paymentCount: 3,
     dateShiftPolicy: "none",
     paymentMethod: "account_withdrawal",
@@ -92,7 +92,7 @@ describe("buildLoanForecastEvents", () => {
 
   it("starts from the configured future month", () => {
     const loan = createLoan({
-      startDate: new Date("2026-03-15T00:00:00.000Z"),
+      startDate: "2026-03-15",
       paymentCount: 2,
       totalAmount: 500,
     });
@@ -145,7 +145,7 @@ describe("buildLoanForecastEvents", () => {
 
   it("does not shift the first payment month", () => {
     const loan = createLoan({
-      startDate: new Date("2026-05-03T00:00:00.000Z"),
+      startDate: "2026-05-03",
       dateShiftPolicy: "next",
       paymentCount: 2,
     });
@@ -168,7 +168,7 @@ describe("buildLoanForecastEvents", () => {
 
   it("shifts payments after the first month", () => {
     const loan = createLoan({
-      startDate: new Date("2026-05-06T00:00:00.000Z"),
+      startDate: "2026-05-06",
       dateShiftPolicy: "previous",
       paymentCount: 2,
     });

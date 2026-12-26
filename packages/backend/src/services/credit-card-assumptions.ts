@@ -24,30 +24,16 @@ export async function buildCreditCardAssumptionSuggestion(
   },
 ): Promise<CreditCardAssumptionSuggestionResponse> {
   const fromYearMonth = addMonthsToYearMonth(currentYearMonth, -months);
-  const billings = await prisma.creditCardBilling.findMany({
-    where: {
-      yearMonth: {
-        gte: fromYearMonth,
-        lt: currentYearMonth,
-      },
-      items: {
-        some: {
-          creditCardId,
-          amount: { gt: 0 },
-        },
-      },
-    },
-    include: {
-      items: {
-        where: {
-          creditCardId,
-          amount: { gt: 0 },
-        },
-        select: { amount: true },
-      },
-    },
-    orderBy: { yearMonth: "asc" },
-  });
+  const billings = await prisma.orm.public.CreditCardBilling.where(row => row.yearMonth.gte(fromYearMonth))
+    .where(row => row.yearMonth.lt(currentYearMonth))
+    .orderBy(row => row.yearMonth.asc())
+    .include("items", rows =>
+      rows
+        .where({ creditCardId })
+        .where(row => row.amount.gt(0))
+        .select("amount"),
+    )
+    .all();
 
   const samples = billings.flatMap((billing) => billing.items.map((item) => item.amount));
 
@@ -56,7 +42,7 @@ export async function buildCreditCardAssumptionSuggestion(
     method: "average",
     months,
     sampleCount: samples.length,
-    sourceYearMonths: billings.map((billing) => billing.yearMonth),
+    sourceYearMonths: billings.filter(billing => billing.items.length).map(billing => billing.yearMonth),
     suggestedAmount: averageWithCeil(samples),
   };
 }

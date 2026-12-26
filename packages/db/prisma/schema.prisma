@@ -113,7 +113,7 @@ model RecurringItemAmountChange {
   updatedAt       DateTime      @updatedAt @map("updated_at")
   recurringItem   RecurringItem @relation(fields: [recurringItemId], references: [id], onDelete: Cascade)
 
-  @@unique([recurringItemId, effectiveFrom])
+  @@unique([recurringItemId, effectiveFrom], map: "recurring_item_amount_changes_recurring_item_id_effective_from_")
   @@map("recurring_item_amount_changes")
 }
 
@@ -283,8 +283,8 @@ model Transaction {
   amount              Int
   deletedAt           DateTime?       @map("deleted_at")
   createdAt           DateTime        @default(now()) @map("created_at")
-  account             Account?        @relation("account_transactions", fields: [accountId], references: [id])
-  transferToAccount   Account?        @relation("transfer_account_transactions", fields: [transferToAccountId], references: [id])
+  account             Account?        @relation("account_transactions", fields: [accountId], references: [id], onDelete: Restrict)
+  transferToAccount   Account?        @relation("transfer_account_transactions", fields: [transferToAccountId], references: [id], onDelete: Restrict)
   settlements         Settlement[]
 
   @@map("transactions")
@@ -342,7 +342,7 @@ model Settlement {
   note          String?                @db.VarChar(200)
   createdAt     DateTime               @default(now()) @map("created_at")
   person        Person                 @relation(fields: [personId], references: [id])
-  transaction   Transaction?           @relation(fields: [transactionId], references: [id])
+  transaction   Transaction?           @relation(fields: [transactionId], references: [id], onDelete: Restrict)
   allocations   SettlementAllocation[]
 
   @@map("settlements")
