@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.7.3](https://github.com/Soli0222/sui/compare/2.7.2...2.7.3) (2026-12-26)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency @modelcontextprotocol/sdk to ^1.32.3 ([#953](https://github.com/Soli0222/sui/issues/953)) ([2e5628d](https://github.com/Soli0222/sui/commit/2e5628d9be65dbaa3f0ce3de4a1747830faa1021))
+* **deps:** update dependency hono to ^4.13.28 ([#962](https://github.com/Soli0222/sui/issues/962)) ([c81c001](https://github.com/Soli0222/sui/commit/c81c0011b430d5368937dc0760fa4bf2054c1d56))
+* **deps:** update dependency lucide-react to ^1.94.0 ([#952](https://github.com/Soli0222/sui/issues/952)) ([34d8533](https://github.com/Soli0222/sui/commit/34d85333017585cbb7005207eab52f7804f24999))
+* **deps:** update dependency lucide-react to ^1.95.0 ([#961](https://github.com/Soli0222/sui/issues/961)) ([a489fca](https://github.com/Soli0222/sui/commit/a489fca0cdbf44eccfad32f5b18fb671a8c97535))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.5 ([#949](https://github.com/Soli0222/sui/issues/949)) ([c63fea7](https://github.com/Soli0222/sui/commit/c63fea7ff9d99a905f80c05dbcecbca2c20e118e))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.6 ([#954](https://github.com/Soli0222/sui/issues/954)) ([1bee289](https://github.com/Soli0222/sui/commit/1bee28994a30dd099b3c56472c5f4952dc17158c))
+
 ## [2.7.2](https://github.com/Soli0222/sui/compare/2.7.1...2.7.2) (2026-12-19)
 
 
