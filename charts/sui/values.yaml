@@ -12,11 +12,22 @@ serviceAccount:
   create: true
   annotations: {}
   name: ""
+  # -- Mount a Kubernetes API token in the sui Pod.
+  automount: false
 
 podAnnotations: {}
 podLabels: {}
-podSecurityContext: {}
-securityContext: {}
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+  readOnlyRootFilesystem: true
 
 replicaCount: 1
 
@@ -120,7 +131,7 @@ mcp:
     # SUI_MCP_OAUTH_RESOURCE_URL. Public /mcp URL and expected OAuth audience.
     # Empty keeps OAuth discovery disabled and API-token authentication available.
     resourceUrl: ""
-    # Global pre-authentication OAuth request and concurrency limits.
+    # Per-process limits applied separately to token verification and discovery metadata.
     maxRequestsPerMinute: ""
     maxConcurrentRequests: ""
   # SUI_MCP_MAX_SESSIONS. Concurrent MCP sessions across all tokens (default 1000)

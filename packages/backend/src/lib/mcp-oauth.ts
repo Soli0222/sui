@@ -75,6 +75,8 @@ interface CachedProvider {
   jwks: RemoteJWKSet;
 }
 
+type PreAuthOperation = "metadata" | "verification";
+
 class OAuthJwksUnavailableError extends Error {
   constructor(options?: ErrorOptions) {
     super("OAuth provider JWKS is unavailable", options);
@@ -174,8 +176,10 @@ export class McpOAuthService {
   private cachedProvider: CachedProvider | null = null;
   private providerPromise: Promise<CachedProvider> | null = null;
   private providerFailure: { error: McpOAuthError; expiresAt: number } | null = null;
-  private oauthRequestTimestamps: number[] = [];
-  private activeOAuthRequests = 0;
+  private readonly preAuthLimits: Record<PreAuthOperation, { timestamps: number[]; active: number }> = {
+    metadata: { timestamps: [], active: 0 },
+    verification: { timestamps: [], active: 0 },
+  };
 
   constructor(
     readonly config: McpOAuthConfig,
@@ -186,26 +190,27 @@ export class McpOAuthService {
     },
   ) {}
 
-  private async withPreAuthLimit<T>(operation: () => Promise<T>): Promise<T> {
+  private async withPreAuthLimit<T>(kind: PreAuthOperation, operation: () => Promise<T>): Promise<T> {
     const now = this.options.now();
     const env = this.options.envProvider();
     const maxRequests = parsePositiveInt(env.SUI_MCP_OAUTH_MAX_REQUESTS_PER_MINUTE, 120);
     const maxConcurrent = parsePositiveInt(env.SUI_MCP_OAUTH_MAX_CONCURRENT_REQUESTS, 10);
-    this.oauthRequestTimestamps = this.oauthRequestTimestamps.filter(
+    const limit = this.preAuthLimits[kind];
+    limit.timestamps = limit.timestamps.filter(
       (timestamp) => timestamp > now - OAUTH_RATE_LIMIT_WINDOW_MS,
     );
-    if (this.oauthRequestTimestamps.length >= maxRequests) {
+    if (limit.timestamps.length >= maxRequests) {
       throw new McpOAuthError("rate_limited", "Too many OAuth authentication requests");
     }
-    if (this.activeOAuthRequests >= maxConcurrent) {
+    if (limit.active >= maxConcurrent) {
       throw new McpOAuthError("unavailable", "Too many concurrent OAuth authentication requests");
     }
-    this.oauthRequestTimestamps.push(now);
-    this.activeOAuthRequests += 1;
+    limit.timestamps.push(now);
+    limit.active += 1;
     try {
       return await operation();
     } finally {
-      this.activeOAuthRequests -= 1;
+      limit.active -= 1;
     }
   }
 
@@ -315,11 +320,11 @@ export class McpOAuthService {
   }
 
   async getProviderMetadata() {
-    return this.withPreAuthLimit(async () => (await this.getProvider()).metadata);
+    return this.withPreAuthLimit("metadata", async () => (await this.getProvider()).metadata);
   }
 
   async verifyAccessToken(token: string): Promise<McpOAuthPrincipal> {
-    return this.withPreAuthLimit(() => this.verifyAccessTokenWithoutLimit(token));
+    return this.withPreAuthLimit("verification", () => this.verifyAccessTokenWithoutLimit(token));
   }
 
   private async verifyAccessTokenWithoutLimit(token: string): Promise<McpOAuthPrincipal> {

@@ -6,7 +6,7 @@
   "packages/backend/src/lib/db.ts": "7ea932b474dcee4bb39f1c50c584811f69a70cbd366bc5d96a09884dd890d0d0",
   "packages/backend/src/lib/http.ts": "a1652da6cb07abc7ac238f963c0489dc2e30ffcd90d10fbf73e8dbeed98ff405",
   "packages/backend/src/lib/logger.ts": "49356c3ebca4d0154fff8b1b92a4b0237565580fbaf1bb997e569272e456575c",
-  "packages/backend/src/lib/mcp-oauth.ts": "8d04c0bb4c1aa01cec0f44b5c227a0037c7dcee54bb532ab62dfda9e65486000",
+  "packages/backend/src/lib/mcp-oauth.ts": "4bb81e6f5e3c1bd1c2d1e0b8a881683e57f6c7cb941ce859f9ad5bee0a10319f",
   "packages/backend/src/lib/oidc.ts": "44d89bd31ada5bf72abe1168820c2f6e520fa89996baf08f3377841ab7a0258d",
   "packages/backend/src/lib/sql-state.ts": "930c744595ee8b29625728ec4e7c5290730f8c34fd5c18211c00a5016f3d726e",
   "packages/backend/src/lib/validation.ts": "652a20aac0339e7ba79ef1a6e522add13cfe08f378efdedf9a6aa5f02550dae7",

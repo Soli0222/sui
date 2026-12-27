@@ -1,6 +1,6 @@
 # sui
 
-![Version: 0.7.0](https://img.shields.io/badge/Version-0.7.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.1.0-beta.4](https://img.shields.io/badge/AppVersion-2.1.0--beta.4-informational?style=flat-square)
+![Version: 0.10.0](https://img.shields.io/badge/Version-0.10.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2.7.3](https://img.shields.io/badge/AppVersion-2.7.3-informational?style=flat-square)
 
 A Helm chart for the sui asset forecasting application
 
@@ -65,7 +65,10 @@ A Helm chart for the sui asset forecasting application
 | nodeSelector | object | `{}` |  |
 | podAnnotations | object | `{}` |  |
 | podLabels | object | `{}` |  |
-| podSecurityContext | object | `{}` |  |
+| podSecurityContext.runAsGroup | int | `1000` |  |
+| podSecurityContext.runAsNonRoot | bool | `true` |  |
+| podSecurityContext.runAsUser | int | `1000` |  |
+| podSecurityContext.seccompProfile.type | string | `"RuntimeDefault"` |  |
 | postgresql.auth.database | string | `"sui"` |  |
 | postgresql.auth.existingSecret | string | `""` |  |
 | postgresql.auth.existingSecretKey | string | `"POSTGRES_PASSWORD"` |  |
@@ -73,7 +76,7 @@ A Helm chart for the sui asset forecasting application
 | postgresql.enabled | bool | `true` |  |
 | postgresql.image.pullPolicy | string | `"IfNotPresent"` |  |
 | postgresql.image.repository | string | `"postgres"` |  |
-| postgresql.image.tag | string | `"18.6-bookworm"` |  |
+| postgresql.image.tag | string | `"19.0-bookworm"` |  |
 | postgresql.persistence.accessModes[0] | string | `"ReadWriteOnce"` |  |
 | postgresql.persistence.enabled | bool | `true` |  |
 | postgresql.persistence.existingClaim | string | `""` |  |
@@ -89,10 +92,13 @@ A Helm chart for the sui asset forecasting application
 | readinessProbe.timeoutSeconds | int | `3` |  |
 | replicaCount | int | `1` |  |
 | resources | object | `{}` |  |
-| securityContext | object | `{}` |  |
+| securityContext.allowPrivilegeEscalation | bool | `false` |  |
+| securityContext.capabilities.drop[0] | string | `"ALL"` |  |
+| securityContext.readOnlyRootFilesystem | bool | `true` |  |
 | service.port | int | `3000` |  |
 | service.type | string | `"ClusterIP"` |  |
 | serviceAccount.annotations | object | `{}` |  |
+| serviceAccount.automount | bool | `false` | Mount a Kubernetes API token in the sui Pod. |
 | serviceAccount.create | bool | `true` |  |
 | serviceAccount.name | string | `""` |  |
 | tolerations | list | `[]` |  |
