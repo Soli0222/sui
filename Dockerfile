@@ -49,4 +49,5 @@ RUN apt-get update -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists
 COPY --from=backend-build /deploy /app
 COPY --from=frontend-build /app/packages/frontend/dist /app/frontend-dist
 
+USER node
 CMD ["sh", "-c", "node scripts/migrate.mjs && exec node dist/index.js"]

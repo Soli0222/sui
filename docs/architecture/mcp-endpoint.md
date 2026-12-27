@@ -31,7 +31,7 @@ backend が起動していれば、それだけで MCP としても使える。
 
 OAuth を有効にするには、UI と同じ IdP の `SUI_OIDC_ISSUER` と、空でない `SUI_OIDC_ALLOWED_SUBJECTS` が必要である。
 discovery と JWKS は遅延取得してキャッシュするため、IdP の一時障害はアプリ起動や API トークン経路を止めない。
-OAuth 検証と公開 metadata 取得には、認証済み owner 単位の制限より前にプロセス全体のレート・同時実行上限を適用する。discovery 失敗も 5 秒間キャッシュし、未認証リクエストによる暗号検証、待機リクエスト、IdP への再試行を制限する。
+OAuth トークン検証と公開 metadata 取得には、それぞれ独立したプロセス単位のレート・同時実行上限を適用する。metadata 取得でトークン検証枠は消費しない。IdP discovery のキャッシュと実行中の取得処理は共有し、取得失敗も 5 秒間キャッシュする。
 JWT は RS256、issuer、audience、期限とアクセストークン形式の必須 claim を検証する。
 RFC 9068 と Keycloak の標準アクセストークンに対応する。型とクライアント識別の検証は [認証と信頼境界](./authentication.md) を参照する。
 カスタム scope は要求しない。検証済みの `iss`・`aud`・`sub` が一致するアクセストークンで読み書きを許可する。

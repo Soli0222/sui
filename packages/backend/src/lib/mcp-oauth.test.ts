@@ -44,16 +44,16 @@ describe("MCP OAuth access tokens", () => {
     vi.useRealTimers();
   });
 
-  function service() {
+  function service(overrides: NodeJS.ProcessEnv = {}) {
     return createMcpOAuthService({
       authMode: "enabled",
-      env,
+      env: { ...env, ...overrides },
       allowInsecureUrlsForTests: true,
     })!;
   }
 
-  it("discovers the canonical issuer and verifies an RFC 9068 access token", async () => {
-    const oauth = service();
+  it("discovers the canonical issuer and verifies an RFC 9068 access token with separate budgets", async () => {
+    const oauth = service({ SUI_MCP_OAUTH_MAX_REQUESTS_PER_MINUTE: "1" });
     expect(await oauth.getProviderMetadata()).toEqual({
       issuer: provider.issuerUrl,
       jwksUri: provider.jwksUrl,
@@ -230,7 +230,7 @@ describe("MCP OAuth access tokens", () => {
     expect(calls).toBe(2);
   });
 
-  it("limits OAuth work before provider discovery and token verification", async () => {
+  it("limits concurrent and repeated OAuth work in each budget while sharing discovery", async () => {
     const limitedEnv = {
       SUI_MCP_OAUTH_RESOURCE_URL: RESOURCE,
       SUI_OIDC_ISSUER: "https://issuer.example.com",
@@ -255,31 +255,36 @@ describe("MCP OAuth access tokens", () => {
       },
     })!;
 
-    const first = oauth.getProviderMetadata();
-    await expect(oauth.verifyAccessToken("not-a-jwt")).rejects.toMatchObject({
+    const token = await provider.signAccessToken({ audience: RESOURCE });
+    const metadata = oauth.getProviderMetadata();
+    const verification = oauth.verifyAccessToken(token);
+    await expect(oauth.getProviderMetadata()).rejects.toMatchObject({
+      kind: "unavailable",
+      message: "Too many concurrent OAuth authentication requests",
+    });
+    await expect(oauth.verifyAccessToken(token)).rejects.toMatchObject({
       kind: "unavailable",
       message: "Too many concurrent OAuth authentication requests",
     });
     releaseFetch();
-    await expect(first).rejects.toMatchObject({ kind: "unavailable" });
-
-    // Concurrency rejection does not consume the rate budget. The next admitted
-    // request uses the second slot and encounters the cached discovery failure.
-    await expect(oauth.verifyAccessToken("not-a-jwt")).rejects.toMatchObject({
+    const discoveryFailure = {
       kind: "unavailable",
       message: "OAuth provider discovery is unavailable",
-    });
-    await expect(oauth.verifyAccessToken("not-a-jwt")).rejects.toMatchObject({ kind: "rate_limited" });
+    };
+    await Promise.all([
+      expect(metadata).rejects.toMatchObject(discoveryFailure),
+      expect(verification).rejects.toMatchObject(discoveryFailure),
+    ]);
+
+    await expect(oauth.getProviderMetadata()).rejects.toMatchObject(discoveryFailure);
     await expect(oauth.getProviderMetadata()).rejects.toMatchObject({ kind: "rate_limited" });
+    await expect(oauth.verifyAccessToken(token)).rejects.toMatchObject(discoveryFailure);
+    await expect(oauth.verifyAccessToken(token)).rejects.toMatchObject({ kind: "rate_limited" });
     expect(discoveryCalls).toBe(1);
 
-    // Both the rate window and failure cache expire; the concurrency slot was
-    // released even though the admitted requests failed.
     now += 60_000;
-    await expect(oauth.getProviderMetadata()).rejects.toMatchObject({
-      kind: "unavailable",
-      message: "OAuth provider discovery is unavailable",
-    });
+    await expect(oauth.getProviderMetadata()).rejects.toMatchObject(discoveryFailure);
+    await expect(oauth.verifyAccessToken(token)).rejects.toMatchObject(discoveryFailure);
     expect(discoveryCalls).toBe(2);
   });
 
