@@ -5,11 +5,12 @@ import { exportDataSchema, FORMAT_VERSION } from "../../schemas/data-transfer";
 import type { SuiApiClient } from "../client";
 import { deleteToolAnnotations, readOnlyToolAnnotations, registerTool, textContent } from "../helpers";
 
-function summarize(data: { creditCardBillings: { items: unknown[] }[] } & object): Record<string, number> {
+function summarize(data: { creditCardBillings: { items: unknown[] }[]; creditCardGoals?: { amounts: unknown[] }[] } & object): Record<string, number> {
   const counts = Object.fromEntries(Object.entries(data)
     .filter(([, value]) => Array.isArray(value))
     .map(([key, value]) => [key, (value as unknown[]).length])) as Record<string, number>;
   counts.creditCardItems = data.creditCardBillings.reduce((sum, billing) => sum + billing.items.length, 0);
+  counts.creditCardGoalAmounts = (data.creditCardGoals ?? []).reduce((sum, goal) => sum + goal.amounts.length, 0);
   return counts;
 }
 

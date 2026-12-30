@@ -2,6 +2,7 @@ import { hasOverlappingAssumptions, isValidYearMonth } from "@sui/shared";
 import { z } from "zod";
 import { isDateString } from "../lib/dates";
 import { int32Schema, nonNegativeInt32Schema, positiveInt32Schema } from "../lib/validation";
+import { cardGoalPayloadSchema, cardGoalAmountPayloadSchema, parseCardMonthlyUsagePayload } from "./card-goals";
 
 export const FORMAT_VERSION = 1;
 
@@ -135,6 +136,54 @@ const creditCardBillingSchema = z.object({
   createdAt: isoDateTimeSchema,
   updatedAt: isoDateTimeSchema,
   items: z.array(creditCardItemSchema),
+}).strict();
+
+const dateOnlyDateTimeSchema = isoDateTimeSchema.refine((value) => value.endsWith("T00:00:00.000Z") && isDateString(value.slice(0, 10)));
+const cardAmountStatusSchema = z.enum(["provisional", "confirmed"]);
+
+const creditCardGoalAmountSchema = z.object({
+  id: uuidSchema,
+  goalId: uuidSchema,
+  status: cardAmountStatusSchema,
+  amount: nonNegativeInt32Schema(),
+  asOf: dateOnlyDateTimeSchema,
+  confirmedOn: dateOnlyDateTimeSchema.nullable(),
+  memo: z.string().max(200).nullable(),
+  createdAt: isoDateTimeSchema,
+}).strict();
+
+const creditCardGoalSchema = z.object({
+  id: uuidSchema,
+  creditCardId: uuidSchema,
+  kind: z.enum(["benefit", "campaign", "budget"]),
+  name: z.string().min(1).max(100),
+  periodStart: dateOnlyDateTimeSchema,
+  periodEnd: dateOnlyDateTimeSchema,
+  entryStatus: z.enum(["not_required", "unknown", "not_entered", "entered"]),
+  entryDeadline: dateOnlyDateTimeSchema.nullable(),
+  tierMode: z.enum(["fixed", "step"]),
+  tiers: z.array(z.object({ threshold: positiveInt32Schema(), reward: z.string().min(1).max(100) }).strict()),
+  stepAmount: positiveInt32Schema().nullable(),
+  stepMaxCount: z.number().int().min(1).max(100).nullable(),
+  stepReward: z.string().max(100).nullable(),
+  conditionNote: z.string().max(500).nullable(),
+  sortOrder: int32Schema(),
+  amounts: z.array(creditCardGoalAmountSchema),
+  deletedAt: nullableIsoDateTimeSchema,
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
+}).strict();
+
+const creditCardMonthlyUsageSchema = z.object({
+  id: uuidSchema,
+  creditCardId: uuidSchema,
+  yearMonth: z.string().refine(isValidYearMonth),
+  status: cardAmountStatusSchema,
+  amount: int32Schema(),
+  asOf: dateOnlyDateTimeSchema,
+  confirmedOn: dateOnlyDateTimeSchema.nullable(),
+  createdAt: isoDateTimeSchema,
+  updatedAt: isoDateTimeSchema,
 }).strict();
 
 const subscriptionAmountChangeSchema = z.object({
@@ -343,6 +392,8 @@ export const exportDataSchema = z.object({
   recurringItems: z.array(recurringItemSchema),
   creditCards: z.array(creditCardSchema),
   creditCardBillings: z.array(creditCardBillingSchema),
+  creditCardGoals: z.array(creditCardGoalSchema).default([]),
+  creditCardMonthlyUsages: z.array(creditCardMonthlyUsageSchema).default([]),
   subscriptions: z.array(subscriptionSchema),
   salaryRecords: z.array(salaryRecordSchema).default([]),
   donations: z.array(donationSchema).default([]),
@@ -375,6 +426,55 @@ export const exportDataSchema = z.object({
         });
       }
     });
+  });
+
+  const cardIds = new Set(data.creditCards.map((card) => card.id));
+  data.creditCardGoals.forEach((goal, goalIndex) => {
+    const config = cardGoalPayloadSchema.safeParse({
+      creditCardId: goal.creditCardId, kind: goal.kind, name: goal.name,
+      periodStart: goal.periodStart.slice(0, 10), periodEnd: goal.periodEnd.slice(0, 10),
+      entryStatus: goal.entryStatus, entryDeadline: goal.entryDeadline?.slice(0, 10) ?? null,
+      tierMode: goal.tierMode, tiers: goal.tiers, stepAmount: goal.stepAmount,
+      stepMaxCount: goal.stepMaxCount, stepReward: goal.stepReward,
+      conditionNote: goal.conditionNote, sortOrder: goal.sortOrder,
+    });
+    if (!config.success) {
+      for (const issue of config.error.issues) ctx.addIssue({ code: "custom", message: issue.message, path: ["creditCardGoals", goalIndex, ...issue.path] });
+    }
+    if (!cardIds.has(goal.creditCardId)) {
+      ctx.addIssue({ code: "custom", message: "creditCardId must reference an exported credit card", path: ["creditCardGoals", goalIndex, "creditCardId"] });
+    }
+    if (new Set(goal.tiers.map((tier) => tier.threshold)).size !== goal.tiers.length) {
+      ctx.addIssue({ code: "custom", message: "Goal thresholds must be unique", path: ["creditCardGoals", goalIndex, "tiers"] });
+    }
+    goal.amounts.forEach((amount, amountIndex) => {
+      const parsed = cardGoalAmountPayloadSchema.safeParse({
+        status: amount.status, amount: amount.amount, asOf: amount.asOf.slice(0, 10),
+        confirmedOn: amount.confirmedOn?.slice(0, 10) ?? null, memo: amount.memo,
+      });
+      if (!parsed.success || amount.asOf < goal.periodStart) {
+        ctx.addIssue({ code: "custom", message: "Invalid goal amount basis or confirmation", path: ["creditCardGoals", goalIndex, "amounts", amountIndex] });
+      }
+      if (amount.goalId !== goal.id) {
+        ctx.addIssue({ code: "custom", message: "goalId must match parent goal id", path: ["creditCardGoals", goalIndex, "amounts", amountIndex, "goalId"] });
+      }
+    });
+  });
+  const usageKeys = new Set<string>();
+  data.creditCardMonthlyUsages.forEach((usage, index) => {
+    try {
+      parseCardMonthlyUsagePayload(usage.status, {
+        amount: usage.amount, asOf: usage.asOf.slice(0, 10), confirmedOn: usage.confirmedOn?.slice(0, 10) ?? null,
+      });
+      if (usage.asOf.slice(0, 10) < `${usage.yearMonth}-01`) throw new Error("Invalid basis");
+    } catch {
+      ctx.addIssue({ code: "custom", message: "Invalid monthly usage basis or confirmation", path: ["creditCardMonthlyUsages", index] });
+    }
+    const key = `${usage.creditCardId}:${usage.yearMonth}:${usage.status}`;
+    if (!cardIds.has(usage.creditCardId) || usageKeys.has(key)) {
+      ctx.addIssue({ code: "custom", message: "Monthly usage must reference an exported card and be unique per month and status", path: ["creditCardMonthlyUsages", index] });
+    }
+    usageKeys.add(key);
   });
 
   data.salaryRecords.forEach((record, recordIndex) => {

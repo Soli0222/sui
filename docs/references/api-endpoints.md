@@ -28,6 +28,21 @@ MCP と OAuth metadata のパスは「認証とシステム」に併記する。
 
 `POST /api/dashboard/simulate` のボディは `months`、`applyOffset`、`exclude`（`recurringItemIds` / `loanIds` / `creditCardIds`）、`cardAssumptionOverrides` を取る。
 
+# カード目標と月次利用額
+
+請求・残高予測とは独立する。[計算と記録の規則](../concepts/card-goals.md)を参照。
+
+| メソッド | パス | 説明 |
+|----------|------|------|
+| GET / POST | `/api/card-goals` | 目標の一覧（creditCardId 絞り込み可）と作成 |
+| GET / PUT / DELETE | `/api/card-goals/:id` | 詳細、全項目更新、論理削除 |
+| POST | `/api/card-goals/:id/amounts` | 調整済みの累計算入額を追記 |
+| DELETE | `/api/card-goals/:id/amounts/:amountId` | 誤入力の累計記録を削除 |
+| POST | `/api/card-goals/simulate` | 対象になると仮定した決済比較（保存しない） |
+| GET | `/api/card-goals/monthly-review?month=YYYY-MM` | 月次利用額と月末基準の目標進捗 |
+| GET | `/api/credit-cards/monthly-usages?month=YYYY-MM` | 暦月・利用日基準の月次利用額 |
+| PUT / DELETE | `/api/credit-cards/:id/monthly-usages/:yearMonth/:status` | 状態別の最新値保存（古い基準日は applied:false）と削除 |
+
 # 口座と取引
 
 | メソッド | パス | 説明 |

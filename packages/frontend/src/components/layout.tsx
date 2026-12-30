@@ -36,6 +36,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: "/accounts", label: "口座管理", icon: Wallet },
       { to: "/credit-cards", label: "クレカ管理", icon: Landmark },
+      { to: "/card-goals", label: "カード目標", icon: ListChecks },
       { to: "/loans", label: "ローン管理", icon: Landmark },
       { to: "/splits", label: "割り勘", icon: Users },
     ],

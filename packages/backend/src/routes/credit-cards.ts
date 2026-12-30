@@ -5,6 +5,16 @@ import { prisma } from "../lib/db";
 import { getCurrentYearMonth, getJstToday } from "../lib/dates";
 import { badRequest, handleRouteError, notFound } from "../lib/http";
 import { buildCreditCardAssumptionSuggestion } from "../services/credit-card-assumptions";
+import { cardAmountStatusSchema, calendarYearMonthSchema, monthQuerySchema, parseCardMonthlyUsagePayload } from "../schemas/card-goals";
+import { deleteMonthlyUsage, listMonthlyUsages, saveMonthlyUsage } from "../services/card-goals";
+
+function monthlyUsageParams(params: Record<string, string>) {
+  return z.object({
+    id: z.string().uuid(),
+    yearMonth: calendarYearMonthSchema,
+    status: cardAmountStatusSchema,
+  }).parse(params);
+}
 
 function buildCreditCardData(body: z.infer<typeof createPayloadSchema> | z.infer<typeof updatePayloadSchema>, legacyAmount: number) {
   return {
@@ -30,6 +40,32 @@ export const creditCardsRoutes = new Hono()
       .include("assumptions", rows => rows.orderBy(row => row.sortOrder.asc()))
       .all();
     return c.json(cards);
+  })
+  .get("/monthly-usages", async (c) => {
+    try {
+      const { month } = monthQuerySchema.parse({ month: c.req.query("month") });
+      return c.json(await listMonthlyUsages(prisma, month));
+    } catch (error) {
+      return handleRouteError(c, error);
+    }
+  })
+  .put("/:id/monthly-usages/:yearMonth/:status", async (c) => {
+    try {
+      const { id, yearMonth, status } = monthlyUsageParams(c.req.param());
+      const body = parseCardMonthlyUsagePayload(status, await c.req.json());
+      return c.json(await saveMonthlyUsage(prisma, id, yearMonth, status, body, getJstToday()));
+    } catch (error) {
+      return handleRouteError(c, error);
+    }
+  })
+  .delete("/:id/monthly-usages/:yearMonth/:status", async (c) => {
+    try {
+      const { id, yearMonth, status } = monthlyUsageParams(c.req.param());
+      await deleteMonthlyUsage(prisma, id, yearMonth, status);
+      return c.body(null, 204);
+    } catch (error) {
+      return handleRouteError(c, error);
+    }
   })
   .get("/:id/assumption-suggestion", async (c) => {
     try {

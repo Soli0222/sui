@@ -1,11 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { AccountsResponse, BillingResponse, DashboardResponse, TransactionsResponse } from "@sui/shared";
+import { addMonthsToYearMonth, type AccountsResponse, type BillingResponse, type DashboardResponse, type TransactionsResponse, type CardMonthlyReviewResponse } from "@sui/shared";
 import type { SuiApiClient } from "../client";
 import {
   booleanFlagSchema,
   buildMonthlyReportPrompt,
   toMonthDateRange,
   yearMonthSchema,
+  serializePromptData,
 } from "../helpers";
 
 export function registerMonthlyReportPrompt(server: McpServer, apiClient: SuiApiClient) {
@@ -18,13 +19,15 @@ export function registerMonthlyReportPrompt(server: McpServer, apiClient: SuiApi
     },
     async ({ month, applyOffset = true }) => {
       const { startDate, endDate } = toMonthDateRange(month);
-      const [dashboard, billing, accounts, transactions] = await Promise.all([
+      const previousMonth = addMonthsToYearMonth(month, -1);
+      const [dashboard, billing, accounts, transactions, cardReview] = await Promise.all([
         apiClient.get<DashboardResponse>(`/api/dashboard?applyOffset=${String(applyOffset)}`),
         apiClient.get<BillingResponse>(`/api/billings?month=${month}`),
         apiClient.get<AccountsResponse>("/api/accounts"),
         apiClient.get<TransactionsResponse>(
           `/api/transactions?page=1&limit=100&startDate=${startDate}&endDate=${endDate}`,
         ),
+        apiClient.get<CardMonthlyReviewResponse>(`/api/card-goals/monthly-review?month=${previousMonth}`),
       ]);
 
       return {
@@ -32,7 +35,12 @@ export function registerMonthlyReportPrompt(server: McpServer, apiClient: SuiApi
           role: "user" as const,
           content: {
             type: "text" as const,
-            text: buildMonthlyReportPrompt(month, dashboard, billing, accounts, transactions),
+            text: [
+              buildMonthlyReportPrompt(month, dashboard, billing, accounts, transactions),
+              `【カード振り返り（前暦月 ${previousMonth}）】`,
+              "月次利用額（利用日ベースの純額）と目標の月末累計は別の指標です。未反映は0円や請求額で補完しないでください。暫定額には基準日を付け、確認済みだけを公式達成とし、利用期間終了とエントリー期限切れを区別してください。",
+              serializePromptData({ summary: JSON.stringify(cardReview) }),
+            ].join("\n"),
           },
         }],
       };

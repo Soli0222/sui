@@ -16,6 +16,7 @@ import { createMcpOAuthService } from "./lib/mcp-oauth";
 import { accountsRoutes } from "./routes/accounts";
 import { authRoutes } from "./routes/auth";
 import { billingsRoutes } from "./routes/billings";
+import { cardGoalsRoutes } from "./routes/card-goals";
 import { creditCardsRoutes } from "./routes/credit-cards";
 import { dataTransferRoutes } from "./routes/data-transfer";
 import { dashboardRoutes } from "./routes/dashboard";
@@ -242,6 +243,7 @@ export function createApp({
   app.route("/api/furusato", furusatoRoutes);
   app.route("/api/credit-cards", creditCardsRoutes);
   app.route("/api/billings", billingsRoutes);
+  app.route("/api/card-goals", cardGoalsRoutes);
   app.route("/api/loans", loansRoutes);
   app.route("/api/people", peopleRoutes);
   app.route("/api/splits", splitsRoutes);

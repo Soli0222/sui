@@ -56,6 +56,18 @@ ID を使う入力には取得元ツールとフィールドを記述する。UU
 
 | ツール | 識別子入力と取得元 | 戻り値の識別子 | 範囲・ページング | 通貨・単位 | 現行値・version の取得 | 確認操作 |
 |---|---|---|---|---|---|---|
+| `list_card_goals` | creditCardId ← list_credit_cards.items[].id | items[].id | 全件 | JPY・円 | 全項目と累計記録・進捗 | なし |
+| `get_card_goal` | id ← list_card_goals.items[].id | item.id | 単一 | JPY・円 | 設定・記録・進捗 | なし |
+| `create_card_goal` | creditCardId ← list_credit_cards.items[].id | item.id | 単一 | JPY・円 | 不要 | なし |
+| `update_card_goal` | id ← list_card_goals.items[].id | item.id | 単一 | JPY・円 | get_card_goal の現行値を保持 | なし |
+| `delete_card_goal` | id ← list_card_goals.items[].id | id | 単一 | JPY・円 | get_card_goal | confirm=true |
+| `add_card_goal_amount` | id ← list_card_goals.items[].id | item.id; item.amounts[].id | 単一 | JPY・円 | get_card_goal | 確認済みは公式値を本人が確認 |
+| `delete_card_goal_amount` | id / amountId ← get_card_goal.item.id / item.amounts[].id | id | 単一 | JPY・円 | get_card_goal | confirm=true |
+| `simulate_card_payment` | creditCardIds ← list_credit_cards.items[].id | cards[].creditCardId; goals[].goalId | 指定カード全件 | JPY・円 | list_card_goals | 対象になると仮定、保存しない |
+| `get_card_monthly_review` | month ← 利用者 YYYY-MM | cards[].creditCardId | 指定月全件 | JPY・円 | 月次利用額と月末基準の目標を区別 | なし |
+| `list_card_monthly_usages` | month ← 利用者 YYYY-MM | items[].id | 指定月全件 | JPY・円 | 状態別の最新値 | なし |
+| `save_card_monthly_usage` | creditCardId ← list_credit_cards.items[].id; yearMonth ← 利用者 YYYY-MM | usage.id | 単一・applied | JPY・円 | list_card_monthly_usages | 確認済みは同じ暦月・利用日基準・範囲の公式値 |
+| `delete_card_monthly_usage` | creditCardId ← list_credit_cards.items[].id; yearMonth ← 利用者 YYYY-MM | id | 単一 | JPY・円 | list_card_monthly_usages | confirm=true |
 | `list_accounts` | なし | accounts[].id | 全件 | 各 currencyCode・最小単位 | 各行に更新用の現行値 | なし |
 | `create_account` | なし | account.id | 単一 | 各 currencyCode・最小単位 | 不要 | なし |
 | `update_account` | id ← list_accounts.accounts[].id; なし | account.id | 単一 | 各 currencyCode・最小単位 | list_accounts の同じ ID の現行値 | なし |

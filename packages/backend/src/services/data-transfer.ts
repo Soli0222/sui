@@ -54,6 +54,8 @@ export async function buildExportData(prisma: TransactionClient): Promise<DataEx
     recurringItems,
     creditCards,
     creditCardBillings,
+    creditCardGoals,
+    creditCardMonthlyUsages,
     subscriptions,
     salaryRecords,
     donations,
@@ -77,6 +79,11 @@ export async function buildExportData(prisma: TransactionClient): Promise<DataEx
     prisma.orm.public.CreditCardBilling.orderBy([row => row.yearMonth.asc(), row => row.id.asc()])
       .include("items", rows => rows.orderBy([row => row.creditCardId.asc(), row => row.id.asc()]))
       .all(),
+    prisma.orm.public.CreditCardGoal.orderBy([row => row.createdAt.asc(), row => row.id.asc()])
+      .include("tiers", rows => rows.orderBy(row => row.sortOrder.asc()))
+      .include("amounts", rows => rows.orderBy([row => row.asOf.asc(), row => row.createdAt.asc(), row => row.id.asc()]))
+      .all(),
+    prisma.orm.public.CreditCardMonthlyUsage.orderBy([row => row.yearMonth.asc(), row => row.creditCardId.asc(), row => row.status.asc()]).all(),
     prisma.orm.public.Subscription.orderBy([row => row.createdAt.asc(), row => row.id.asc()])
       .include("amountChanges", rows => rows.orderBy(row => row.effectiveFrom.asc()))
       .all(),
@@ -143,6 +150,29 @@ export async function buildExportData(prisma: TransactionClient): Promise<DataEx
         ...item,
         updatedAt: toIsoString(item.updatedAt),
       })),
+    })),
+    creditCardGoals: creditCardGoals.map((goal) => ({
+      ...goal,
+      periodStart: toIsoString(goal.periodStart),
+      periodEnd: toIsoString(goal.periodEnd),
+      entryDeadline: toNullableIsoString(goal.entryDeadline),
+      tiers: goal.tiers.map((tier) => ({ threshold: tier.threshold, reward: tier.reward })),
+      amounts: goal.amounts.map((amount) => ({
+        ...amount,
+        asOf: toIsoString(amount.asOf),
+        confirmedOn: toNullableIsoString(amount.confirmedOn),
+        createdAt: toIsoString(amount.createdAt),
+      })),
+      deletedAt: toNullableIsoString(goal.deletedAt),
+      createdAt: toIsoString(goal.createdAt),
+      updatedAt: toIsoString(goal.updatedAt),
+    })),
+    creditCardMonthlyUsages: creditCardMonthlyUsages.map((usage) => ({
+      ...usage,
+      asOf: toIsoString(usage.asOf),
+      confirmedOn: toNullableIsoString(usage.confirmedOn),
+      createdAt: toIsoString(usage.createdAt),
+      updatedAt: toIsoString(usage.updatedAt),
     })),
     subscriptions: subscriptions.map((subscription) => ({
       ...subscription,
@@ -226,6 +256,7 @@ export async function buildExportData(prisma: TransactionClient): Promise<DataEx
 
 export async function replaceAllData(data: ExportData) {
   const creditCardItems = data.creditCardBillings.flatMap((billing) => billing.items);
+  const creditCardGoalAmounts = data.creditCardGoals.flatMap((goal) => goal.amounts);
 
   await prisma.transaction(async (tx) => {
     await tx.orm.public.SettlementAllocation.where(all()).deleteAndCount();
@@ -240,6 +271,10 @@ export async function replaceAllData(data: ExportData) {
     await tx.orm.public.SalaryRecord.where(all()).deleteAndCount();
     await tx.orm.public.Donation.where(all()).deleteAndCount();
     await tx.orm.public.FurusatoSimulationInput.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardGoalAmount.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardGoalTier.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardGoal.where(all()).deleteAndCount();
+    await tx.orm.public.CreditCardMonthlyUsage.where(all()).deleteAndCount();
     await tx.orm.public.CreditCard.where(all()).deleteAndCount();
     await tx.orm.public.Loan.where(all()).deleteAndCount();
     await tx.orm.public.Person.where(all()).deleteAndCount();
@@ -324,6 +359,64 @@ export async function replaceAllData(data: ExportData) {
       if (assumptions.length > 0) {
         await insertInBatches(tx.orm.public.CreditCardAssumption, assumptions);
       }
+    }
+
+    if (data.creditCardGoals.length > 0) {
+      await insertInBatches(tx.orm.public.CreditCardGoal,
+        data.creditCardGoals.map(goal => ({
+          id: goal.id,
+          creditCardId: goal.creditCardId,
+          kind: goal.kind,
+          name: goal.name,
+          periodStart: parseDateOnly(goal.periodStart),
+          periodEnd: parseDateOnly(goal.periodEnd),
+          entryStatus: goal.entryStatus,
+          entryDeadline: parseNullableDateOnly(goal.entryDeadline),
+          tierMode: goal.tierMode,
+          stepAmount: goal.stepAmount,
+          stepMaxCount: goal.stepMaxCount,
+          stepReward: goal.stepReward,
+          conditionNote: goal.conditionNote,
+          sortOrder: goal.sortOrder,
+          deletedAt: parseNullableDate(goal.deletedAt),
+          createdAt: parseDate(goal.createdAt),
+          updatedAt: parseDate(goal.updatedAt),
+        })),
+      );
+      const tiers = data.creditCardGoals.flatMap((goal) => goal.tiers.map((tier, sortOrder) => ({ goalId: goal.id, threshold: tier.threshold, reward: tier.reward, sortOrder })));
+      if (tiers.length > 0) {
+        await insertInBatches(tx.orm.public.CreditCardGoalTier, tiers);
+      }
+      if (creditCardGoalAmounts.length > 0) {
+        await insertInBatches(tx.orm.public.CreditCardGoalAmount,
+          creditCardGoalAmounts.map(amount => ({
+            id: amount.id,
+            goalId: amount.goalId,
+            status: amount.status,
+            amount: amount.amount,
+            asOf: parseDateOnly(amount.asOf),
+            confirmedOn: parseNullableDateOnly(amount.confirmedOn),
+            memo: amount.memo,
+            createdAt: parseDate(amount.createdAt),
+          })),
+        );
+      }
+    }
+
+    if (data.creditCardMonthlyUsages.length > 0) {
+      await insertInBatches(tx.orm.public.CreditCardMonthlyUsage,
+        data.creditCardMonthlyUsages.map(usage => ({
+          id: usage.id,
+          creditCardId: usage.creditCardId,
+          yearMonth: usage.yearMonth,
+          status: usage.status,
+          amount: usage.amount,
+          asOf: parseDateOnly(usage.asOf),
+          confirmedOn: parseNullableDateOnly(usage.confirmedOn),
+          createdAt: parseDate(usage.createdAt),
+          updatedAt: parseDate(usage.updatedAt),
+        })),
+      );
     }
 
     if (data.subscriptions.length > 0) {
@@ -570,6 +663,9 @@ export async function replaceAllData(data: ExportData) {
     creditCards: data.creditCards.length,
     creditCardBillings: data.creditCardBillings.length,
     creditCardItems: creditCardItems.length,
+    creditCardGoals: data.creditCardGoals.length,
+    creditCardGoalAmounts: creditCardGoalAmounts.length,
+    creditCardMonthlyUsages: data.creditCardMonthlyUsages.length,
     subscriptions: data.subscriptions.length,
     salaryRecords: data.salaryRecords.length,
     donations: data.donations.length,

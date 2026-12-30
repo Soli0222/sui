@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { SplitResponse, SubscriptionMonthlyResponse } from "@sui/shared";
+import type { CardGoalWithProgress, CardMonthlyReviewResponse, SplitResponse, SubscriptionMonthlyResponse } from "@sui/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { createApiTokenRecord } from "../../lib/auth";
@@ -44,6 +44,40 @@ describe("MCP and API parity", () => {
     await client.close();
     await server.close();
     vi.useRealTimers();
+  });
+
+  it("chains card goal tools, preserves records and reports previous-calendar-month usage", async () => {
+    const account = (await call("create_account", { name: "口座", balance: 0, balanceOffset: 0, currencyCode: "JPY", exchangeRateToJpy: 1, sortOrder: 0 })).data.account as { id: string };
+    const card = (await call("create_credit_card", { name: "カード", accountId: account.id, assumptions: [], sortOrder: 0 })).data.item as { id: string };
+    const config = { creditCardId: card.id, kind: "benefit", name: "年間特典", periodStart: "2026-01-01", periodEnd: "2026-12-31", tiers: [{ threshold: 1000000, reward: "特典" }] };
+    const goal = (await call("create_card_goal", config)).data.item as CardGoalWithProgress;
+    expect(goal.progress.state).toBe("unrecorded");
+    const listed = (await call("list_card_goals", { creditCardId: card.id })).data.items as CardGoalWithProgress[];
+    expect(listed.map(g => g.id)).toEqual([goal.id]);
+    expect((await call("get_card_goal", { id: listed[0].id })).data.item).toEqual(goal);
+    await call("update_card_goal", { id: goal.id, ...config, name: "年間目標" });
+    const appended = (await call("add_card_goal_amount", { id: goal.id, status: "confirmed", amount: 800000, asOf: "2026-08-31", confirmedOn: "2026-09-10" })).data.item as CardGoalWithProgress;
+    expect(appended.amounts).toHaveLength(1);
+    expect((await call("simulate_card_payment", { amount: 200000, date: "2026-09-24" })).data.cards).toEqual([
+      expect.objectContaining({ creditCardId: card.id, goals: [expect.objectContaining({ newlyReached: [{ threshold: 1000000, reward: "特典" }] })] }),
+    ]);
+    expect((await call("save_card_monthly_usage", { creditCardId: card.id, yearMonth: "2026-08", status: "provisional", amount: -100, asOf: "2026-08-31" })).data.applied).toBe(true);
+    expect((await call("list_card_monthly_usages", { month: "2026-08" })).data.items).toMatchObject([{ creditCardId: card.id, amount: -100 }]);
+    const review = (await call("get_card_monthly_review", { month: "2026-08" })).data as unknown as CardMonthlyReviewResponse;
+    expect(review.cards[0]?.usage.displayed?.amount).toBe(-100);
+    expect(review.cards[0]?.goals[0]?.progress.baseAmount).toBe(800000);
+    const prompt = await client.getPrompt({ name: "monthly-report", arguments: { month: "2026-09" } });
+    expect(JSON.stringify(prompt)).toContain("前暦月 2026-08");
+    expect(JSON.stringify(prompt)).toContain("-100");
+    const invalid = await call("add_card_goal_amount", { id: goal.id, status: "provisional", amount: 2147483648, asOf: "2026-09-01" });
+    expect(invalid.data).toMatchObject({ status: "error", error: { httpStatus: 400 } });
+    expect((await call("delete_card_goal_amount", { id: goal.id, amountId: appended.amounts[0].id })).data.executed).toBe(false);
+    expect((await call("delete_card_goal_amount", { id: goal.id, amountId: appended.amounts[0].id, confirm: true })).data.deleted).toBe(true);
+    expect((await call("delete_card_monthly_usage", { creditCardId: card.id, yearMonth: "2026-08", status: "provisional" })).data.executed).toBe(false);
+    expect((await call("delete_card_monthly_usage", { creditCardId: card.id, yearMonth: "2026-08", status: "provisional", confirm: true })).data.deleted).toBe(true);
+    expect((await call("delete_card_goal", { id: goal.id })).data.executed).toBe(false);
+    expect((await call("delete_card_goal", { id: goal.id, confirm: true })).data.deleted).toBe(true);
+    expect((await call("list_card_goals")).data.items).toEqual([]);
   });
 
   it("keeps the current balance after another transaction and exposes supplemental budget selection", async () => {
@@ -156,6 +190,10 @@ describe("MCP and API parity", () => {
       ["update_person", { id: "11111111-1111-4111-a111-111111111111", name: "拒否", sortOrder: 0 }],
       ["delete_person", { id: "11111111-1111-4111-a111-111111111111", confirm: true }],
       ["delete_split", { id: "11111111-1111-4111-a111-111111111111", confirm: true }],
+      ["create_card_goal", { creditCardId: "11111111-1111-4111-a111-111111111111", kind: "benefit", name: "拒否", periodStart: "2026-01-01", periodEnd: "2026-12-31", tiers: [{ threshold: 100, reward: "特典" }] }],
+      ["add_card_goal_amount", { id: "11111111-1111-4111-a111-111111111111", status: "provisional", amount: 100, asOf: "2026-09-01" }],
+      ["save_card_monthly_usage", { creditCardId: "11111111-1111-4111-a111-111111111111", yearMonth: "2026-08", status: "provisional", amount: 100, asOf: "2026-08-31" }],
+      ["delete_card_goal", { id: "11111111-1111-4111-a111-111111111111", confirm: true }],
     ] as const) {
       const { result, data } = await call(name, args);
       expect(result.isError).toBe(true);

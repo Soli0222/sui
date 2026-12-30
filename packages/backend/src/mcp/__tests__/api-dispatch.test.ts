@@ -43,7 +43,7 @@ function example(schema: JsonSchema, field = ""): unknown {
     if (schema.format === "uuid" || /(^id$|Id$|Ids$)/.test(field)) return UUID;
     if (field === "yearMonth" || field === "month") return "2026-01";
     if (field === "year") return "2026";
-    if (/date|Date|paidOn|donatedOn|effectiveFrom|from|to/i.test(field)) return "2026-01-01";
+    if (/date|Date|paidOn|donatedOn|effectiveFrom|periodStart|periodEnd|asOf|confirmedOn|from|to/i.test(field)) return "2026-01-01";
     if (field === "base64") return "";
     if (field === "filename") return "sample.csv";
     return "example";

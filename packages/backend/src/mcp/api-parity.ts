@@ -4,6 +4,18 @@
  * path so adding a route cannot silently bypass the parity review.
  */
 export const apiParity = {
+  "GET /api/card-goals": ["list_card_goals"],
+  "POST /api/card-goals": ["create_card_goal"],
+  "GET /api/card-goals/:id": ["get_card_goal"],
+  "PUT /api/card-goals/:id": ["update_card_goal"],
+  "DELETE /api/card-goals/:id": ["delete_card_goal"],
+  "POST /api/card-goals/:id/amounts": ["add_card_goal_amount"],
+  "DELETE /api/card-goals/:id/amounts/:amountId": ["delete_card_goal_amount"],
+  "POST /api/card-goals/simulate": ["simulate_card_payment"],
+  "GET /api/card-goals/monthly-review": ["get_card_monthly_review"],
+  "GET /api/credit-cards/monthly-usages": ["list_card_monthly_usages"],
+  "PUT /api/credit-cards/:id/monthly-usages/:yearMonth/:status": ["save_card_monthly_usage"],
+  "DELETE /api/credit-cards/:id/monthly-usages/:yearMonth/:status": ["delete_card_monthly_usage"],
   "GET /api/dashboard": ["get_dashboard", "review_overdue_events"],
   "GET /api/dashboard/events": ["get_dashboard"],
   "GET /api/dashboard/explain": ["explain_forecast"],

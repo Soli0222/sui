@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-30
+
+* **Creation**: [カード目標と月次利用額](concepts/card-goals.md) を追加。追記式の累計記録、公式確認、決済比較、月次利用額の最新値方式と月末基準を記載。
+* **Update**: [API](references/api-endpoints.md) と [MCP](references/mcp-tools.md) の一覧にカード目標・月次利用額を追加。
+
 ## 2026-09-26
 
 * **Removal**: Issue #666 により支出決裁の画面・API・MCP・独立台帳・保存済み AI キーを廃止した。

@@ -12,6 +12,18 @@ const billing = { yearMonth: z.string(), items: z.array(z.object({ creditCardId:
 const history = { amountChanges: z.array(entity), currencyCode: z.enum(["JPY", "USD", "EUR"]) };
 
 export const toolOutputSchemas: Record<string, z.ZodRawShape> = {
+  list_card_goals: { items: z.array(entity), complete: z.boolean(), currencyCode: z.literal("JPY") },
+  get_card_goal: { item: entity, currencyCode: z.literal("JPY") },
+  create_card_goal: { item: entity, currencyCode: z.literal("JPY") },
+  update_card_goal: { item: entity, currencyCode: z.literal("JPY") },
+  delete_card_goal: deletion,
+  add_card_goal_amount: { item: entity, currencyCode: z.literal("JPY") },
+  delete_card_goal_amount: deletion,
+  simulate_card_payment: { amount: z.number().int(), date: z.string(), note: z.string(), cards: z.array(z.object({ creditCardId: z.string(), goals: z.array(z.object({ goalId: z.string() }).passthrough()) }).passthrough()) },
+  get_card_monthly_review: { yearMonth: z.string(), monthEnd: z.string(), cards: z.array(z.object({ creditCardId: z.string() }).passthrough()) },
+  list_card_monthly_usages: { items: z.array(entity), complete: z.boolean(), currencyCode: z.literal("JPY") },
+  save_card_monthly_usage: { usage: entity, applied: z.boolean(), currencyCode: z.literal("JPY") },
+  delete_card_monthly_usage: deletion,
   list_accounts: { accounts: z.array(monetaryEntity), complete: z.boolean() },
   create_account: { account: monetaryEntity },
   update_account: { account: monetaryEntity },

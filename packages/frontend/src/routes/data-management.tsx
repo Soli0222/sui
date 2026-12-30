@@ -21,6 +21,9 @@ const summaryLabels: Record<keyof DataImportCounts, string> = {
   creditCards: "クレジットカード",
   creditCardBillings: "カード請求",
   creditCardItems: "カード請求明細",
+  creditCardGoals: "カード目標",
+  creditCardGoalAmounts: "カード目標の累計算入額",
+  creditCardMonthlyUsages: "カード月次利用額",
   subscriptions: "サブスク",
   salaryRecords: "給与",
   donations: "寄付",
@@ -55,6 +58,8 @@ const defaultEmptyKeys: DataKey[] = [
   "salaryRecords",
   "donations",
   "furusatoSimulationInputs",
+  "creditCardGoals",
+  "creditCardMonthlyUsages",
 ];
 
 function getArrayField(source: Record<string, unknown>, key: DataKey) {
@@ -75,6 +80,9 @@ function buildCounts(data: DataExportPayloadData): DataImportCounts {
     creditCards: data.creditCards.length,
     creditCardBillings: data.creditCardBillings.length,
     creditCardItems: data.creditCardBillings.reduce((sum, billing) => sum + billing.items.length, 0),
+    creditCardGoals: data.creditCardGoals.length,
+    creditCardGoalAmounts: data.creditCardGoals.reduce((sum, goal) => sum + goal.amounts.length, 0),
+    creditCardMonthlyUsages: data.creditCardMonthlyUsages.length,
     subscriptions: data.subscriptions.length,
     salaryRecords: data.salaryRecords.length,
     donations: data.donations.length,
@@ -102,6 +110,8 @@ function parseExportPayload(text: string): ImportPreview {
     recurringItems: getArrayField(dataRecord, "recurringItems"),
     creditCards: getArrayField(dataRecord, "creditCards"),
     creditCardBillings: getArrayField(dataRecord, "creditCardBillings"),
+    creditCardGoals: getArrayField(dataRecord, "creditCardGoals"),
+    creditCardMonthlyUsages: getArrayField(dataRecord, "creditCardMonthlyUsages"),
     subscriptions: getArrayField(dataRecord, "subscriptions"),
     salaryRecords: getArrayField(dataRecord, "salaryRecords"),
     donations: getArrayField(dataRecord, "donations"),
@@ -117,6 +127,11 @@ function parseExportPayload(text: string): ImportPreview {
   } as unknown as DataExportPayloadData;
   data.creditCardBillings.forEach((billing) => {
     if (!isRecord(billing) || !Array.isArray(billing.items)) {
+      throw new Error("選択したファイルの形式が正しくありません。");
+    }
+  });
+  data.creditCardGoals.forEach((goal) => {
+    if (!isRecord(goal) || !Array.isArray(goal.amounts)) {
       throw new Error("選択したファイルの形式が正しくありません。");
     }
   });

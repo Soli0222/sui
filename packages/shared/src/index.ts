@@ -6,5 +6,6 @@ export * from "./types/domain";
 export * from "./lib/dates";
 export * from "./lib/schedule";
 export * from "./lib/billings";
+export * from "./lib/card-goals";
 export * from "./lib/amount-history";
 export * from "./lib/subscription-summary";

@@ -279,3 +279,59 @@ export interface SettlementAllocation {
   shareId: string;
   amount: number;
 }
+
+export type CardGoalKind = "benefit" | "campaign" | "budget";
+export type CardGoalTierMode = "fixed" | "step";
+export type CardGoalEntryStatus = "not_required" | "unknown" | "not_entered" | "entered";
+/** Whether an amount is a provisional figure or one the user confirmed with the card issuer. */
+export type CardAmountStatus = "provisional" | "confirmed";
+
+export interface CardGoalTier {
+  threshold: number;
+  reward: string;
+}
+
+export interface CardGoalAmount {
+  id: string;
+  goalId: string;
+  status: CardAmountStatus;
+  amount: number;
+  asOf: string;
+  confirmedOn: string | null;
+  memo: string | null;
+  createdAt: string;
+}
+
+export interface CardGoal {
+  id: string;
+  creditCardId: string;
+  kind: CardGoalKind;
+  name: string;
+  periodStart: string;
+  periodEnd: string;
+  entryStatus: CardGoalEntryStatus;
+  entryDeadline: string | null;
+  tierMode: CardGoalTierMode;
+  tiers: CardGoalTier[];
+  stepAmount: number | null;
+  stepMaxCount: number | null;
+  stepReward: string | null;
+  conditionNote: string | null;
+  sortOrder: number;
+  amounts: CardGoalAmount[];
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardMonthlyUsage {
+  id: string;
+  creditCardId: string;
+  yearMonth: string;
+  status: CardAmountStatus;
+  amount: number;
+  asOf: string;
+  confirmedOn: string | null;
+  createdAt: string;
+  updatedAt: string;
+}

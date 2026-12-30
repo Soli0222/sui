@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {
   BillingResponse,
+  CardGoalWithProgress,
   CreditCardsResponse,
   DashboardEventsResponse,
   DashboardResponse,
@@ -49,11 +50,12 @@ export function registerAnalysisPrompts(server: McpServer, apiClient: SuiApiClie
       applyOffset: booleanFlagSchema.optional().describe("残高オフセットを適用するか"),
     },
     async ({ applyOffset = true }) => {
-      const [dashboard, recurring, creditCards, loans] = await Promise.all([
+      const [dashboard, recurring, creditCards, loans, cardGoals] = await Promise.all([
         apiClient.get<DashboardResponse>(buildDashboardPath(applyOffset)),
         apiClient.get<RecurringItemsResponse>("/api/recurring-items"),
         apiClient.get<CreditCardsResponse>("/api/credit-cards"),
         apiClient.get<LoansResponse>("/api/loans"),
+        apiClient.get<CardGoalWithProgress[]>("/api/card-goals"),
       ]);
 
       return {
@@ -71,6 +73,7 @@ export function registerAnalysisPrompts(server: McpServer, apiClient: SuiApiClie
               "- ローンの返済負担",
               "- 残高がマイナスになるリスク",
               "- 節約できそうな項目",
+              "- カード目標の進捗。ただし特典のためだけの購入は勧めない。暫定は達成見込みであり、公式達成は確認済みだけ。未反映と0円、利用期間終了とエントリー期限切れを区別する",
               "",
               "【ダッシュボード要約】",
               serializePromptData({ summary: formatForecastSummary(dashboard) }),
@@ -80,6 +83,8 @@ export function registerAnalysisPrompts(server: McpServer, apiClient: SuiApiClie
               "",
               "【クレジットカード】",
               serializePromptData({ summary: formatCreditCardsText(creditCards) }),
+              "【カード目標（請求・残高予測とは独立）】",
+              serializePromptData({ summary: JSON.stringify(cardGoals) }),
               "",
               "【ローン】",
               serializePromptData({ summary: formatLoansText(loans) }),
