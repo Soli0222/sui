@@ -18,7 +18,7 @@ jobs:
       contents: write
       pull-requests: write
       packages: write
-    uses: Soli0222/shared-workflows/.github/workflows/release-pipeline.yaml@v2.2.0
+    uses: Soli0222/shared-workflows/.github/workflows/release-pipeline.yaml@v2.2.1
     with:
       version-check-command: 'make version-check VERSION="$VERSION"'
       advance-latest: true
