@@ -1,6 +1,13 @@
 import type {
   Account,
   BillingMonth,
+  CardAmountStatus,
+  CardGoal,
+  CardGoalEntryStatus,
+  CardGoalKind,
+  CardGoalTier,
+  CardGoalTierMode,
+  CardMonthlyUsage,
   CreditCard,
   DateShiftPolicy,
   Donation,
@@ -429,6 +436,51 @@ export interface DataExportCreditCardBilling {
   items: DataExportCreditCardItem[];
 }
 
+export interface DataExportCreditCardGoalAmount {
+  id: string;
+  goalId: string;
+  status: CardAmountStatus;
+  amount: number;
+  asOf: string;
+  confirmedOn: string | null;
+  memo: string | null;
+  createdAt: string;
+}
+
+export interface DataExportCreditCardGoal {
+  id: string;
+  creditCardId: string;
+  kind: CardGoalKind;
+  name: string;
+  periodStart: string;
+  periodEnd: string;
+  entryStatus: CardGoalEntryStatus;
+  entryDeadline: string | null;
+  tierMode: CardGoalTierMode;
+  tiers: CardGoalTier[];
+  stepAmount: number | null;
+  stepMaxCount: number | null;
+  stepReward: string | null;
+  conditionNote: string | null;
+  sortOrder: number;
+  amounts: DataExportCreditCardGoalAmount[];
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DataExportCreditCardMonthlyUsage {
+  id: string;
+  creditCardId: string;
+  yearMonth: string;
+  status: CardAmountStatus;
+  amount: number;
+  asOf: string;
+  confirmedOn: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DataExportSubscription {
   id: string;
   name: string;
@@ -596,6 +648,8 @@ export interface DataExportPayloadData {
   recurringItems: DataExportRecurringItem[];
   creditCards: DataExportCreditCard[];
   creditCardBillings: DataExportCreditCardBilling[];
+  creditCardGoals: DataExportCreditCardGoal[];
+  creditCardMonthlyUsages: DataExportCreditCardMonthlyUsage[];
   subscriptions: DataExportSubscription[];
   salaryRecords: DataExportSalaryRecord[];
   donations: DataExportDonation[];
@@ -628,6 +682,9 @@ export interface DataImportCounts {
   creditCards: number;
   creditCardBillings: number;
   creditCardItems: number;
+  creditCardGoals: number;
+  creditCardGoalAmounts: number;
+  creditCardMonthlyUsages: number;
   subscriptions: number;
   salaryRecords: number;
   donations: number;
@@ -762,3 +819,162 @@ export interface AccountForecast {
   firstRealNegativeDate?: string | null;
   warningLevel: "none" | "yellow" | "red";
 }
+
+export type CardGoalTierState = "achieved" | "projected" | "pending";
+export type CardGoalPeriodPhase = "upcoming" | "active" | "ended";
+export type CardGoalEntryState = "not_required" | "entered" | "unknown" | "entry_required" | "entry_expired";
+export type CardGoalOverallState =
+  | "unrecorded"
+  | "in_progress"
+  | "final_projected"
+  | "complete"
+  | "within"
+  | "over_projected"
+  | "over";
+
+export interface CardGoalAmountSnapshot {
+  amount: number;
+  asOf: string;
+  confirmedOn: string | null;
+}
+
+export interface CardGoalThresholdProgress extends CardGoalTier {
+  state: CardGoalTierState;
+}
+
+export interface CardGoalNextThreshold extends CardGoalTier {
+  remaining: number;
+}
+
+export interface CardGoalProgress {
+  referenceDate: string;
+  amountCutoff: string | null;
+  provisional: CardGoalAmountSnapshot | null;
+  confirmed: CardGoalAmountSnapshot | null;
+  baseAmount: number | null;
+  baseStatus: CardAmountStatus | null;
+  phase: CardGoalPeriodPhase;
+  entry: CardGoalEntryState;
+  state: CardGoalOverallState;
+  thresholds: CardGoalThresholdProgress[];
+  thresholdsComplete: boolean;
+  stepSummary: { stepAmount: number; reward: string; confirmedCount: number; projectedCount: number; maxCount: number | null } | null;
+  nextThreshold: CardGoalNextThreshold | null;
+  confirmedNextThreshold: CardGoalNextThreshold | null;
+  finalThreshold: number | null;
+  budgetLimit: number | null;
+  budgetRemaining: number | null;
+}
+
+export interface CardGoalWithProgress extends CardGoal {
+  creditCardName: string;
+  progress: CardGoalProgress;
+}
+
+export type CardGoalsResponse = CardGoalWithProgress[];
+
+export interface CardGoalPayload {
+  creditCardId: string;
+  kind: CardGoalKind;
+  name: string;
+  periodStart: string;
+  periodEnd: string;
+  entryStatus: CardGoalEntryStatus;
+  entryDeadline: string | null;
+  tierMode: CardGoalTierMode;
+  tiers: CardGoalTier[];
+  stepAmount: number | null;
+  stepMaxCount: number | null;
+  stepReward: string | null;
+  conditionNote: string | null;
+  sortOrder: number;
+}
+
+export interface CardGoalAmountPayload {
+  status: CardAmountStatus;
+  amount: number;
+  asOf: string;
+  confirmedOn?: string | null;
+  memo?: string | null;
+}
+
+export interface CardPaymentSimulationPayload {
+  amount: number;
+  date?: string;
+  creditCardIds?: string[];
+}
+
+export type CardPaymentSimulationSkipReason = "outside_period" | "entry_expired";
+
+export interface CardPaymentSimulationGoal {
+  goalId: string;
+  goalName: string;
+  kind: CardGoalKind;
+  applicable: boolean;
+  skipReason: CardPaymentSimulationSkipReason | null;
+  entry: CardGoalEntryState;
+  baseAmount: number;
+  baseUnrecorded: boolean;
+  afterAmount: number;
+  newlyReached: CardGoalTier[];
+  newlyReachedStepRange: { firstThreshold: number; lastThreshold: number; stepAmount: number; count: number; reward: string } | null;
+  nextThreshold: CardGoalNextThreshold | null;
+  noFurtherBenefit: boolean;
+  budgetLimit: number | null;
+  budgetRemainingAfter: number | null;
+  budgetExceededAfter: boolean;
+}
+
+export interface CardPaymentSimulationCard {
+  creditCardId: string;
+  creditCardName: string;
+  goals: CardPaymentSimulationGoal[];
+}
+
+export interface CardPaymentSimulationResponse {
+  amount: number;
+  date: string;
+  note: string;
+  cards: CardPaymentSimulationCard[];
+}
+
+export interface CardMonthlyUsageSummary {
+  displayed: CardMonthlyUsage | null;
+  provisional: CardMonthlyUsage | null;
+  confirmed: CardMonthlyUsage | null;
+}
+
+export interface CardMonthlyReviewGoal {
+  goalId: string;
+  goalName: string;
+  kind: CardGoalKind;
+  periodStart: string;
+  periodEnd: string;
+  progress: CardGoalProgress;
+}
+
+export interface CardMonthlyReviewCard {
+  creditCardId: string;
+  creditCardName: string;
+  usage: CardMonthlyUsageSummary;
+  goals: CardMonthlyReviewGoal[];
+}
+
+export interface CardMonthlyReviewResponse {
+  yearMonth: string;
+  monthEnd: string;
+  cards: CardMonthlyReviewCard[];
+}
+
+export interface CardMonthlyUsagePayload {
+  amount: number;
+  asOf: string;
+  confirmedOn?: string | null;
+}
+
+export interface CardMonthlyUsageSaveResponse {
+  usage: CardMonthlyUsage;
+  applied: boolean;
+}
+
+export type CardMonthlyUsagesResponse = CardMonthlyUsage[];

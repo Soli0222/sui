@@ -55,6 +55,29 @@ enum SalaryRecordKind {
   bonus
 }
 
+enum CardGoalKind {
+  benefit
+  campaign
+  budget
+}
+
+enum CardGoalTierMode {
+  fixed
+  step
+}
+
+enum CardGoalEntryStatus {
+  not_required
+  unknown
+  not_entered
+  entered
+}
+
+enum CardAmountStatus {
+  provisional
+  confirmed
+}
+
 model Account {
   id                         String          @id @default(uuid()) @db.Uuid
   name                       String          @db.VarChar(100)
@@ -131,6 +154,8 @@ model CreditCard {
   updatedAt        DateTime         @updatedAt @map("updated_at")
   items            CreditCardItem[]
   assumptions      CreditCardAssumption[]
+  goals            CreditCardGoal[]
+  monthlyUsages    CreditCardMonthlyUsage[]
   account          Account?         @relation(fields: [accountId], references: [id])
 
   @@map("credit_cards")
@@ -229,6 +254,75 @@ model Donation {
   updatedAt DateTime  @updatedAt @map("updated_at")
 
   @@map("donations")
+}
+
+model CreditCardGoal {
+  id            String                 @id @default(uuid()) @db.Uuid
+  creditCardId  String                 @map("credit_card_id") @db.Uuid
+  kind          CardGoalKind
+  name          String                 @db.VarChar(100)
+  periodStart   DateTime               @map("period_start") @db.Date
+  periodEnd     DateTime               @map("period_end") @db.Date
+  entryStatus   CardGoalEntryStatus    @default(not_required) @map("entry_status")
+  entryDeadline DateTime?              @map("entry_deadline") @db.Date
+  tierMode      CardGoalTierMode       @default(fixed) @map("tier_mode")
+  stepAmount    Int?                   @map("step_amount")
+  stepMaxCount  Int?                   @map("step_max_count")
+  stepReward    String?                @map("step_reward") @db.VarChar(100)
+  conditionNote String?                @map("condition_note") @db.VarChar(500)
+  sortOrder     Int                    @map("sort_order")
+  deletedAt     DateTime?              @map("deleted_at")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+  creditCard    CreditCard             @relation(fields: [creditCardId], references: [id])
+  tiers         CreditCardGoalTier[]
+  amounts       CreditCardGoalAmount[]
+
+  @@index([creditCardId])
+  @@map("credit_card_goals")
+}
+
+model CreditCardGoalTier {
+  id        String         @id @default(uuid()) @db.Uuid
+  goalId    String         @map("goal_id") @db.Uuid
+  threshold Int
+  reward    String         @db.VarChar(100)
+  sortOrder Int            @map("sort_order")
+  goal      CreditCardGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, threshold])
+  @@map("credit_card_goal_tiers")
+}
+
+model CreditCardGoalAmount {
+  id          String           @id @default(uuid()) @db.Uuid
+  goalId      String           @map("goal_id") @db.Uuid
+  status      CardAmountStatus
+  amount      Int
+  asOf        DateTime         @map("as_of") @db.Date
+  confirmedOn DateTime?        @map("confirmed_on") @db.Date
+  memo        String?          @db.VarChar(200)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  goal        CreditCardGoal   @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+  @@map("credit_card_goal_amounts")
+}
+
+model CreditCardMonthlyUsage {
+  id           String           @id @default(uuid()) @db.Uuid
+  creditCardId String           @map("credit_card_id") @db.Uuid
+  yearMonth    String           @map("year_month") @db.VarChar(7)
+  status       CardAmountStatus
+  amount       Int
+  asOf         DateTime         @map("as_of") @db.Date
+  confirmedOn  DateTime?        @map("confirmed_on") @db.Date
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  creditCard   CreditCard       @relation(fields: [creditCardId], references: [id])
+
+  @@unique([creditCardId, yearMonth, status])
+  @@map("credit_card_monthly_usages")
 }
 
 model CreditCardBilling {

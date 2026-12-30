@@ -12,6 +12,7 @@ import { registerBillingTools } from "./tools/billings";
 import { registerDataTransferTools } from "./tools/data-transfer";
 import { registerDonationTools } from "./tools/donations";
 import { registerCreditCardTools } from "./tools/credit-cards";
+import { registerCardGoalTools } from "./tools/card-goals";
 import { registerDashboardTools } from "./tools/dashboard";
 import { registerFurusatoTools } from "./tools/furusato";
 import { registerLoanTools } from "./tools/loans";
@@ -46,6 +47,7 @@ export function buildServer({
   registerRecurringItemTools(server, apiClient);
   registerSubscriptionTools(server, apiClient);
   registerCreditCardTools(server, apiClient);
+  registerCardGoalTools(server, apiClient);
   registerBillingTools(server, apiClient);
   registerLoanTools(server, apiClient);
   registerSplitTools(server, apiClient);

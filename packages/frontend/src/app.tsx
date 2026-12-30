@@ -8,6 +8,7 @@ import { useToast } from "./hooks/use-toast";
 import { useAuth } from "./lib/auth";
 import { AccountsPage } from "./routes/accounts";
 import { CreditCardsPage } from "./routes/credit-cards";
+import { CardGoalsPage } from "./routes/card-goals";
 import { DataManagementPage } from "./routes/data-management";
 import { DashboardPage } from "./routes/dashboard";
 import { FurusatoPage } from "./routes/furusato";
@@ -54,6 +55,7 @@ export function App() {
           <Route path="/salaries/:id/edit" element={<SalaryEditorPage />} />
           <Route path="/furusato" element={<FurusatoPage />} />
           <Route path="/credit-cards" element={<CreditCardsPage />} />
+          <Route path="/card-goals" element={<CardGoalsPage />} />
           <Route path="/loans" element={<LoansPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/splits" element={<SplitsPage />} />

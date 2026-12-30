@@ -215,6 +215,8 @@ describe("MCP server", () => {
   beforeEach(async () => {
     const fetchStub = createFetchStub();
     addRoute = fetchStub.addRoute;
+    addRoute("GET", "/api/card-goals", { body: [] });
+    addRoute("GET", "/api/card-goals/monthly-review?month=2026-02", { body: { yearMonth: "2026-02", monthEnd: "2026-02-28", cards: [] } });
     const { fetchImpl, requests } = fetchStub;
     addRoute("GET", "/api/dashboard", {
       body: {
@@ -1029,6 +1031,7 @@ describe("MCP server", () => {
     const tools = await client.listTools();
     const annotationsByName = new Map(tools.tools.map((tool) => [tool.name, tool.annotations]));
     const readOnlyTools = [
+      "list_card_goals", "get_card_goal", "simulate_card_payment", "get_card_monthly_review", "list_card_monthly_usages",
       "get_ui_settings",
       "export_data",
       "list_salary_records",
@@ -1060,6 +1063,7 @@ describe("MCP server", () => {
       "list_settlements",
     ];
     const createTools = [
+      "create_card_goal", "add_card_goal_amount",
       "create_account",
       "create_person",
       "create_salary_record",
@@ -1074,6 +1078,7 @@ describe("MCP server", () => {
       "create_settlement",
     ];
     const updateTools = [
+      "update_card_goal", "save_card_monthly_usage",
       "update_ui_settings",
       "update_salary_record",
       "update_donation",
@@ -1092,7 +1097,7 @@ describe("MCP server", () => {
       "update_loan",
       "set_transaction_split",
     ];
-    const deleteTools = [...deleteToolCases.map((item) => item.tool), "delete_settlement", "delete_subscription_amount_change", "delete_recurring_item_amount_change", "delete_salary_record", "delete_donation", "delete_person", "delete_split", "import_data"];
+    const deleteTools = [...deleteToolCases.map((item) => item.tool), "delete_settlement", "delete_subscription_amount_change", "delete_recurring_item_amount_change", "delete_salary_record", "delete_donation", "delete_person", "delete_split", "import_data", "delete_card_goal", "delete_card_goal_amount", "delete_card_monthly_usage"];
     const expectedTools = [
       ...readOnlyTools,
       ...createTools,
