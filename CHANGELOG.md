@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.8.0](https://github.com/Soli0222/sui/compare/2.7.3...2.8.0) (2026-12-31)
+
+
+### 新機能
+
+* add card goals and monthly usage management ([#983](https://github.com/Soli0222/sui/issues/983)) ([8762999](https://github.com/Soli0222/sui/commit/8762999f9fccfc735a3ec6eedc34b098f85bf020))
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update dependency @hono/node-server to ^2.2.0 ([#976](https://github.com/Soli0222/sui/issues/976)) ([bafb145](https://github.com/Soli0222/sui/commit/bafb145a2b8761143090b938b8c865e4b51231bc))
+* **deps:** update dependency hono to ^5.0.6 ([#980](https://github.com/Soli0222/sui/issues/980)) ([f33ade0](https://github.com/Soli0222/sui/commit/f33ade0d881e8b988d7420860be83b0408ea46b7))
+* **deps:** update fontsource monorepo to v6 ([#979](https://github.com/Soli0222/sui/issues/979)) ([19823e9](https://github.com/Soli0222/sui/commit/19823e972b37d45f38d137b395348e532ee5c166))
+* **deps:** update opentelemetry-js monorepo to v0.303.0 ([#950](https://github.com/Soli0222/sui/issues/950)) ([3e438d5](https://github.com/Soli0222/sui/commit/3e438d5469647259c414435dfc0aaad45c8a181f))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.7 ([#978](https://github.com/Soli0222/sui/issues/978)) ([c4c9c6b](https://github.com/Soli0222/sui/commit/c4c9c6b41620dc0caf334e38c73ce76da577d8d3))
+* **deps:** update radix-ui-primitives monorepo to ^1.3.8 ([#982](https://github.com/Soli0222/sui/issues/982)) ([490ddf3](https://github.com/Soli0222/sui/commit/490ddf389996965b1b4d744c9dc77a3e487faf46))
+* harden the sui runtime and isolate MCP OAuth limits ([#972](https://github.com/Soli0222/sui/issues/972)) ([5205cec](https://github.com/Soli0222/sui/commit/5205ceca28ad15c6b1b87d6b1f0c06819205ea3d))
+
 ## [2.7.3](https://github.com/Soli0222/sui/compare/2.7.2...2.7.3) (2026-12-26)
 
 
