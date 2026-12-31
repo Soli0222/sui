@@ -28,15 +28,15 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-brand" : "border border-line-strong bg-surface-2",
+        "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "bg-brand" : "bg-switch-off",
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-ink transition-transform",
-          checked ? "translate-x-6 bg-[#0B0E13]" : "translate-x-1 bg-ink-3",
+          "inline-block size-4 rounded-full bg-switch-thumb shadow-rim transition-transform motion-reduce:transition-none",
+          checked ? "translate-x-5" : "translate-x-1",
         )}
       />
     </button>
@@ -64,7 +64,7 @@ export function SwitchField({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 rounded-[var(--radius-s)] border border-line bg-surface-2 px-4 py-3 text-sm",
+        "flex items-center justify-between gap-3 rounded-s bg-surface-2 px-4 py-3 text-sm",
         className,
       )}
     >

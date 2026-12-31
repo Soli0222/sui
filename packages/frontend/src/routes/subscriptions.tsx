@@ -193,18 +193,18 @@ export function SubscriptionsPage() {
         </Button>
       </div>
 
-      <Card className="grid gap-4 md:grid-cols-3">
-        <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-4">
+      <Card className="grid gap-4 md:grid-cols-3 md:divide-x md:divide-line">
+        <div className="min-w-0">
           <div className="break-words text-sm font-medium text-ink-3">{yearMonth.slice(0, 4)}年の年間合計</div>
           <div className="font-data mt-3 overflow-x-auto whitespace-nowrap text-2xl font-semibold sm:text-4xl">{formatCurrency(annualTotal, "JPY")}</div>
           <div className="mt-2 text-sm text-ink-2">合計額（JPY 換算）</div>
         </div>
-        <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-4">
+        <div className="min-w-0">
           <div className="text-sm font-medium text-ink-3">月あたり</div>
           <div className="font-data mt-3 overflow-x-auto whitespace-nowrap text-2xl font-semibold sm:text-3xl">{formatCurrency(annualMonthlyAverage, "JPY")}</div>
           <div className="mt-2 text-sm text-ink-2">年間合計の12分の1（JPY 換算）</div>
         </div>
-        <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-4">
+        <div className="min-w-0">
           <div className="text-sm font-medium text-ink-3">件数</div>
           <div className="mt-3 break-words text-2xl font-semibold sm:text-3xl">
             {loading ? "読み込み中..." : `${subscriptions.length}件`}
@@ -226,7 +226,7 @@ export function SubscriptionsPage() {
             </Button>
           </div>
         </div>
-        <div className="flex items-end justify-between gap-4 rounded-2xl border border-line bg-surface-2 px-4 py-3">
+        <div className="flex items-end justify-between gap-4 rounded-m bg-surface-1 px-4 py-3">
           <div className="min-w-0">
             <div className="text-xs font-medium text-ink-3">月合計</div>
             <div className="font-data mt-1 overflow-x-auto whitespace-nowrap text-2xl font-semibold">{formatCurrency(monthlySummary.total, "JPY")}</div>

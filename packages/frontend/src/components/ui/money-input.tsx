@@ -100,7 +100,7 @@ export const MoneyInput = forwardRef<
         inputMode="decimal"
         autoComplete={autoComplete ?? "off"}
         className={cn(
-          "font-data h-11 w-full min-w-0 rounded-[var(--radius-s)] border border-line bg-surface-2 py-2 pr-3 pl-7 text-right text-sm text-ink outline-none transition focus:border-brand focus-visible:ring-2 focus-visible:ring-brand",
+          "font-data h-11 w-full min-w-0 rounded-s border border-line bg-control py-2 pr-3 pl-7 text-right text-sm text-ink shadow-rim outline-none transition-colors focus:border-brand focus-visible:ring-2 focus-visible:ring-brand",
           className,
         )}
         value={displayValue}

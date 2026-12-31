@@ -94,11 +94,11 @@ export function FurusatoSimulation({
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-line bg-surface-2 p-4">
+              <div className="rounded-m bg-surface-1 p-4">
                 <div className="text-sm text-ink-3">寄付済み</div>
                 <div className="font-data mt-2 text-xl font-semibold">{formatCurrency(donated, "JPY")}</div>
               </div>
-              <div className="rounded-lg border border-line bg-surface-2 p-4">
+              <div className="rounded-m bg-surface-1 p-4">
                 <div className="text-sm text-ink-3">残り寄付可能額</div>
                 <div className="font-data mt-2 text-xl font-semibold">{formatCurrency(remaining, "JPY")}</div>
               </div>
@@ -109,7 +109,7 @@ export function FurusatoSimulation({
                 <span>{Math.round(progress)}%</span>
               </div>
               <div
-                className="h-3 overflow-hidden rounded-full bg-surface-3"
+                className="h-2 overflow-hidden rounded-full bg-surface-1 shadow-rim"
                 role="progressbar"
                 aria-label="上限に対する寄付状況"
                 aria-valuemin={0}

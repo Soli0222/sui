@@ -54,7 +54,7 @@ export function LoginPage() {
         <p className="mt-2 text-sm text-ink-2">個人資産管理ツール</p>
 
         {errorMessage ? (
-          <p className="mt-4 rounded-[var(--radius-s)] bg-critical/10 p-3 text-sm text-critical">
+          <p className="mt-4 rounded-s bg-critical-tint p-3 text-sm text-critical">
             {errorMessage}
           </p>
         ) : null}

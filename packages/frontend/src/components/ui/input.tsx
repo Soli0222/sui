@@ -21,7 +21,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {...(type ? { type } : {})}
       autoComplete={suppressPasswordManager ? (autoComplete ?? "off") : autoComplete}
       className={cn(
-        "h-11 max-w-full min-w-0 w-full rounded-[var(--radius-s)] border border-line bg-surface-2 px-3 text-sm text-ink outline-none transition focus:border-brand",
+        "h-11 max-w-full min-w-0 w-full rounded-s border border-line bg-control px-3 text-sm text-ink shadow-rim outline-none transition-colors placeholder:text-ink-3 focus:border-brand",
         className,
       )}
       {...props}

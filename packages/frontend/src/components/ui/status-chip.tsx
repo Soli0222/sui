@@ -14,8 +14,8 @@ const icons: Record<StatusChipTone, typeof Circle> = {
 const toneClass: Record<StatusChipTone, string> = {
   default: "bg-surface-2 text-ink-2",
   success: "bg-positive/15 text-positive",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-critical/15 text-critical",
+  warning: "bg-warning-tint text-warning",
+  danger: "bg-critical-tint text-critical",
 };
 
 /**
@@ -33,7 +33,7 @@ export function StatusChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-s px-2 py-0.5 text-xs font-medium",
         toneClass[tone],
         className,
       )}

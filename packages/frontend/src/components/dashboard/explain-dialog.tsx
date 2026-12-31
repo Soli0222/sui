@@ -25,7 +25,7 @@ export function DashboardExplainDialog({ explainDialog, onClose }: {
       >
         <DialogContent className="w-[min(96vw,64rem)]">
           <DialogTitle className="text-lg font-semibold">
-            {explainDialog?.title ?? "寄与分解"}
+            {explainDialog?.title ?? "残高の内訳"}
           </DialogTitle>
           <DialogDescription className="mt-2 text-sm text-ink-2">
             {explainDialog ? `${formatDateWithYear(explainDialog.date)} までの予測残高` : ""}
@@ -59,7 +59,7 @@ export function DashboardExplainDialog({ explainDialog, onClose }: {
                 </div>
 
                 <div>
-                  <h3 className="mb-3 text-sm font-semibold text-ink-2">source 別小計</h3>
+                  <h3 className="mb-3 text-sm font-semibold text-ink-2">収支の種類別小計</h3>
                   <div className="grid gap-2 sm:grid-cols-5">
                     {getExplainSourceTotals(explainDialog.data.sourceTotals).map((item) => (
                       <div key={item.label} className="rounded-xl border border-line bg-surface-2 p-3">
@@ -73,9 +73,9 @@ export function DashboardExplainDialog({ explainDialog, onClose }: {
                 </div>
 
                 <div>
-                  <h3 className="mb-3 text-sm font-semibold text-ink-2">寄与イベント</h3>
+                  <h3 className="mb-3 text-sm font-semibold text-ink-2">残高に含まれる予定</h3>
                   {explainDialog.data.events.length === 0 ? (
-                    <StateMessage message="対象期間の寄与イベントはありません。" />
+                    <StateMessage message="対象期間に残高が変わる予定はありません。" />
                   ) : (
                     <><TableWrapper className="hidden max-h-[45dvh] overflow-y-auto rounded-xl border border-line lg:block">
                       <Table className="min-w-[52rem]">
@@ -83,7 +83,7 @@ export function DashboardExplainDialog({ explainDialog, onClose }: {
                           <tr className="border-b border-line text-left text-xs font-medium text-ink-3">
                             <th scope="col" className="px-3 py-3">日付</th>
                             <th scope="col" className="px-3 py-3">種別</th>
-                            <th scope="col" className="px-3 py-3">source</th>
+                            <th scope="col" className="px-3 py-3">内訳</th>
                             <th scope="col" className="px-3 py-3">内容</th>
                             <th scope="col" className="px-3 py-3 text-right">金額</th>
                             <th scope="col" className="px-3 py-3 text-right">残高</th>

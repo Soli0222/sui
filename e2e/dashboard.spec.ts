@@ -23,7 +23,7 @@ function formatCurrency(value: number, currency = "JPY") {
 test("shows zero summaries and none labels on an empty dashboard", async ({ page }) => {
   await navigateTo(page, "/");
 
-  await expect(page.getByText("総資産").locator("..")).toContainText(formatCurrency(0));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..")).toContainText(formatCurrency(0));
   await expect(page.getByText("次の収入").locator("..")).toContainText("なし");
   await expect(page.getByText("次の支出").locator("..")).toContainText("なし");
 });
@@ -55,7 +55,7 @@ test("shows summaries, events, and chart when data exists", async ({ page }) => 
 
   await navigateTo(page, "/");
 
-  await expect(page.getByText("総資産").locator("..")).toContainText(formatCurrency(100000));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..")).toContainText(formatCurrency(100000));
   await expect(forecastItem(page, "Salary")).toBeVisible();
   await expect(page.locator("svg.recharts-surface")).toBeVisible();
 });
@@ -100,10 +100,10 @@ test("opens the forecast contribution explanation from the level header", async 
 
   await navigateTo(page, "/");
 
-  await page.getByRole("button", { name: "期間内最小の寄与分解を表示" }).click();
+  await page.getByRole("button", { name: "期間内最小の内訳を表示" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "全体の最小残高の寄与分解" })).toBeVisible();
-  await expect(dialog.getByText("source 別小計")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "全口座の最小残高の内訳" })).toBeVisible();
+  await expect(dialog.getByText("収支の種類別小計")).toBeVisible();
   await expect(dialog.getByText("固定支出")).toBeVisible();
   await expect(dialog.getByText("Explain Rent", { exact: true }).first()).toBeVisible();
   await expect(dialog).toContainText(formatCurrency(20000));
@@ -130,7 +130,7 @@ test("shows foreign-currency account totals in JPY with source amounts on foreca
 
   await navigateTo(page, "/");
 
-  await expect(page.getByText("総資産").locator("..")).toContainText(formatCurrency(150000));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..")).toContainText(formatCurrency(150000));
   const totalRow = forecastItem(page, "USD Hosting");
   await expect(totalRow).toContainText(formatCurrency(25, "USD"));
   await expect(totalRow).toContainText(formatCurrency(3750));
@@ -245,7 +245,7 @@ test("confirms overdue forecast events from the confirm queue", async ({ page })
 
   await expect(page.getByText("2 件を確定しました", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "確定キュー" })).toHaveCount(0);
-  await expect(page.getByText("総資産").locator("..").first()).toContainText(formatCurrency(86000));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..").first()).toContainText(formatCurrency(86000));
 
   await navigateTo(page, "/transactions");
   await page.getByLabel("期間プリセット").selectOption("all");
@@ -292,10 +292,7 @@ test("shows a critical judgement when an account is forecast to go negative", as
 
   await navigateTo(page, "/");
 
-  // 水位ヘッダーが危険の言い切り文と「あと N 日」を表示する
-  await expect(page.getByText(/に Warning Account が赤字になります/)).toBeVisible();
-  await expect(page.getByText("危険")).toBeVisible();
-  // 口座別水位リストにも同じ 3 値が反映される
+  await expect(page.getByRole("status").filter({ hasText: /Warning Accountの実残高が.*不足する見込みです/ })).toContainText(/あと\d+日/);
   await expect(page.getByRole("button", { name: /Warning Account/ })).toContainText("赤字見込み");
 });
 
@@ -318,14 +315,12 @@ test("shows a warning judgement for disposable balance without the critical one"
 
   await navigateTo(page, "/");
 
-  // 水位ヘッダーが警告（黄）の言い切り文を表示し、危険（朱）の文は出さない
-  await expect(page.getByText(/に Disposable Warning Account の可処分残高がマイナスになります/)).toBeVisible();
-  await expect(page.getByText("警告")).toBeVisible();
-  await expect(page.getByText(/が赤字になります/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Disposable Warning Account/ })).toContainText("可処分注意");
+  await expect(page.getByRole("status").filter({ hasText: /Disposable Warning Accountの可処分残高が.*不足する見込みです/ })).toBeVisible();
+  await expect(page.getByText(/実残高が.*不足する見込みです/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Disposable Warning Account/ })).toContainText("可処分残高に注意");
 });
 
-test("aligns account level bar tracks across rows with mixed currencies and stacks vertically on mobile", async ({ page }) => {
+test("aligns account balances across rows with mixed currencies on desktop and mobile", async ({ page }) => {
   await seedAccount({
     name: "JPY Main",
     balance: 1_000_000,
@@ -365,26 +360,20 @@ test("aligns account level bar tracks across rows with mixed currencies and stac
   });
 
   await navigateTo(page, "/");
-  await expect(page.getByRole("heading", { name: "口座別の水位" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "口座一覧" })).toBeVisible();
 
-  // デスクトップ：各口座のバートラック右端が揃う
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(100);
+  await expect(page.getByRole("button", { name: /EUR Wallet/ })).toBeVisible();
+  const desktopRights = await page.getByTestId("account-level-amounts").evaluateAll((cells) =>
+    cells.map((cell) => cell.getBoundingClientRect().right));
 
-  const desktopTrackRights = await page.evaluate(() => {
-    const tracks = Array.from(document.querySelectorAll('[data-testid="account-level-bar-track"]'));
-    return tracks.map((track) => track.getBoundingClientRect().right);
-  });
-
-  expect(desktopTrackRights.length).toBeGreaterThanOrEqual(3);
-  const firstDesktop = desktopTrackRights[0];
-  for (const right of desktopTrackRights) {
+  expect(desktopRights).toHaveLength(4);
+  const firstDesktop = desktopRights[0];
+  for (const right of desktopRights) {
     expect(right).toBeCloseTo(firstDesktop, 0);
   }
 
-  // モバイル：各口座の情報ブロックと金額ブロックが縦に積み、重ならない
   await page.setViewportSize({ width: 375, height: 667 });
-  await page.waitForTimeout(100);
 
   await expect(page.getByRole("navigation", { name: "モバイルナビゲーション" })).toBeVisible();
 
@@ -401,8 +390,7 @@ test("aligns account level bar tracks across rows with mixed currencies and stac
   expect(mobileStacks.length).toBeGreaterThanOrEqual(3);
   for (const { infoRect, amountsRect } of mobileStacks) {
     if (!amountsRect) throw new Error("Account amount element is missing");
-    expect(amountsRect.top).toBeGreaterThanOrEqual(infoRect.bottom + 4);
-    expect(amountsRect.left).toBeCloseTo(infoRect.left, 0);
+    expect(amountsRect.left).toBeGreaterThan(infoRect.right);
   }
 
   const noHorizontalScroll = await page.evaluate(() => {
@@ -488,7 +476,7 @@ test("toggles the moving average trend line and updates the label by period", as
   await expect(trendSwitch).not.toBeChecked();
   await expect(page.getByText("30日移動平均")).toHaveCount(0);
 
-  await page.getByLabel("予測イベントの表示期間").selectOption("next1Month");
+  await page.getByRole("radio", { name: "1ヶ月" }).click();
   await trendSwitch.click();
   await expect(trendSwitch).toBeChecked();
   await expect(page.getByText("7日移動平均").first()).toBeVisible();
