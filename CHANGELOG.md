@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.0](https://github.com/Soli0222/sui/compare/2.8.0...2.9.0) (2026-12-31)
+
+
+### 新機能
+
+* refresh the UI with macOS-inspired surfaces ([#984](https://github.com/Soli0222/sui/issues/984)) ([bfaa121](https://github.com/Soli0222/sui/commit/bfaa121da0b3305aef13b7eb9b997487c4f285a6))
+
 ## [2.8.0](https://github.com/Soli0222/sui/compare/2.7.3...2.8.0) (2026-12-31)
 
 
