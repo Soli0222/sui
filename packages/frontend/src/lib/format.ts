@@ -222,7 +222,7 @@ export function formatDateWithYear(value: string) {
 }
 
 /**
- * Y 軸ラベル用の万単位短縮表記（「120万」「-5万」「¥0」）。Mono で組む前提。
+ * Y 軸ラベル用の万単位短縮表記（「120万」「-5万」「¥0」）。
  */
 export function formatManUnit(value: number) {
   if (value === 0) {

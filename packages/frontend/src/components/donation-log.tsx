@@ -163,14 +163,14 @@ export function DonationLog({
         </Button>
       </div>
 
-      <Card className="grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-4">
+      <Card className="grid gap-4 sm:grid-cols-2 sm:divide-x sm:divide-line">
+        <div className="min-w-0">
           <div className="text-sm font-medium text-ink-3">{year}年の寄付合計</div>
           <div className="font-data mt-3 overflow-x-auto whitespace-nowrap text-2xl font-semibold sm:text-3xl">
             {formatCurrency(annualTotal, "JPY")}
           </div>
         </div>
-        <div className="min-w-0 rounded-lg border border-line bg-surface-2 p-4">
+        <div className="min-w-0">
           <div className="text-sm font-medium text-ink-3">件数</div>
           <div className="mt-3 break-words text-2xl font-semibold sm:text-3xl">
             {loading ? "読み込み中..." : `${records.length}件`}

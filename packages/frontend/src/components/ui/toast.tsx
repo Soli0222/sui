@@ -22,10 +22,8 @@ export function Toaster() {
             }
           }}
           className={cn(
-            "grid grid-cols-[1fr_auto] items-start gap-x-3 rounded-[var(--radius-m)] border p-4 shadow-[var(--elev-1)]",
-            item.variant === "success" && "border-line bg-surface-1",
-            item.variant === "error" && "border-critical/50 bg-surface-1",
-            item.variant === "info" && "border-brand/40 bg-surface-1",
+            "grid grid-cols-[1fr_auto] items-start gap-x-3 rounded-m bg-surface-1 p-4 shadow-elev-1",
+            item.variant === "error" && "border-s-2 border-critical",
           )}
         >
           <div className="grid gap-1 min-w-0">
@@ -45,7 +43,7 @@ export function Toaster() {
                     item.action?.onClick();
                     dismiss(item.id);
                   }}
-                  className="rounded-[var(--radius-s)] border border-brand/50 px-3 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  className="rounded-s bg-control px-3 py-1.5 text-xs font-semibold text-brand shadow-rim transition-colors hover:bg-brand-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 >
                   {item.action.label}
                 </button>

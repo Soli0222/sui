@@ -78,15 +78,17 @@ test("saves display defaults and reapplies them when each page is reopened", asy
   await expect(page.getByText("表示の既定値を保存しました", { exact: true })).toBeVisible();
 
   await navigateTo(page, "/");
-  const dashboardPeriod = page.getByLabel("予測イベントの表示期間");
-  await expect(dashboardPeriod).toHaveValue("next6Months");
+  const dashboardPeriod = page.getByRole("radiogroup", { name: "予測の表示期間" });
+  const sixMonths = dashboardPeriod.getByRole("radio", { name: "6ヶ月" });
+  const oneMonth = dashboardPeriod.getByRole("radio", { name: "1ヶ月" });
+  await expect(sixMonths).toBeChecked();
   await page.reload();
-  await expect(dashboardPeriod).toHaveValue("next6Months");
+  await expect(sixMonths).toBeChecked();
 
-  await dashboardPeriod.selectOption("next1Month");
-  await expect(dashboardPeriod).toHaveValue("next1Month");
+  await oneMonth.click();
+  await expect(oneMonth).toBeChecked();
   await page.reload();
-  await expect(dashboardPeriod).toHaveValue("next6Months");
+  await expect(sixMonths).toBeChecked();
 
   await navigateTo(page, "/transactions");
   const transactionsPeriod = page.getByLabel("期間プリセット");
@@ -104,7 +106,7 @@ test("keeps three-month built-in defaults when settings cannot be loaded", async
   await page.route("**/api/settings", (route) => route.abort());
 
   await navigateTo(page, "/");
-  await expect(page.getByLabel("予測イベントの表示期間")).toHaveValue("next3Months");
+  await expect(page.getByRole("radio", { name: "3ヶ月" })).toBeChecked();
 
   await navigateTo(page, "/transactions");
   await expect(page.getByLabel("期間プリセット")).toHaveValue("last3Months");
@@ -123,10 +125,10 @@ test("does not overwrite period changes made while settings are loading", async 
   });
 
   await navigateTo(page, "/");
-  const dashboardPeriod = page.getByLabel("予測イベントの表示期間");
-  await dashboardPeriod.selectOption("next1Month");
+  const oneMonth = page.getByRole("radio", { name: "1ヶ月" });
+  await oneMonth.click();
   await page.waitForTimeout(400);
-  await expect(dashboardPeriod).toHaveValue("next1Month");
+  await expect(oneMonth).toBeChecked();
 
   await navigateTo(page, "/transactions");
   const transactionsPeriod = page.getByLabel("期間プリセット");

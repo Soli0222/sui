@@ -6,6 +6,9 @@
   --color-bg: var(--bg);
   --color-surface-1: var(--surface-1);
   --color-surface-2: var(--surface-2);
+  --color-sidebar: var(--sidebar);
+  --color-control: var(--control);
+  --color-scrim: var(--scrim);
   --color-card: var(--surface-1);
   --color-muted: var(--surface-2);
   --color-line: var(--line);
@@ -21,7 +24,9 @@
   /* ブランド */
   --color-primary: var(--brand);
   --color-brand: var(--brand);
-  --color-brand-dim: var(--brand-dim);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
 
   /* 意味色 */
   --color-positive: var(--positive);
@@ -29,6 +34,10 @@
   --color-critical: var(--critical);
   --color-success: var(--positive);
   --color-danger: var(--critical);
+  --color-critical-tint: var(--critical-tint);
+  --color-warning-tint: var(--warning-tint);
+  --color-switch-off: var(--switch-off);
+  --color-switch-thumb: var(--switch-thumb);
 
   /* チャートマーク */
   --color-chart-actual: var(--chart-actual);
@@ -39,64 +48,86 @@
 
   /* 書体 */
   --font-sans: var(--font-ui);
+  --font-mono: "IBM Plex Mono", monospace;
 
   /* 形 */
-  --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 16px;
+  --radius-s: 7px;
+  --radius-m: 11px;
+  --radius-l: 14px;
 
   /* 影 */
-  --shadow-elev-1: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-rim: var(--rim);
+  --shadow-elev-1: var(--elev-1);
 }
 
 :root {
-  color-scheme: dark;
-
-  /* 面 */
-  --bg: #0b0e13; /* ページ地。単色、グラデ廃止 */
-  --surface-1: #11151c; /* カード */
-  --surface-2: #171d26; /* カード内のくぼみ、入力欄 */
-  --line: #262e39; /* 標準ボーダー */
-  --line-strong: #38424e; /* 区切りの強調、フォーカス外周 */
-
-  /* 文字 */
-  --ink: #e9e4da; /* 主文字 */
-  --ink-2: #a9b0ba; /* 副文字 */
-  --ink-3: #7c8590; /* ラベル、目盛り */
-
-  /* ブランド */
-  --brand: #7fc0e8; /* 主ボタン、選択状態 */
-  --brand-dim: #4e7e9c; /* 非活性の選択 */
-
-  /* 意味色（状態にのみ使う） */
-  --positive: #55c1a0; /* 増加、照合一致 */
-  --warning: #e0a83e; /* 可処分マイナス見込み */
-  --critical: #e4573d; /* 実残高マイナス見込み */
-
-  /* チャートマーク */
-  --chart-actual: #3d93cc;
-  --chart-forecast: #2e6e9e;
-  --chart-trend: #a9b0ba;
-  --chart-positive: #2fa983;
-  --chart-warning: #c08828;
-
-  /* 形 */
-  --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 16px;
-
-  /* 影（2 段のみ） */
-  --elev-0: none;
-  --elev-1: 0 8px 24px rgba(0, 0, 0, 0.45);
-
-  /* 書体 */
-  --font-ui: "IBM Plex Sans JP", system-ui, sans-serif;
-  --font-data: "IBM Plex Mono", monospace;
+  color-scheme: light;
+  --bg: #fff;
+  --sidebar: #f4f5f7;
+  --surface-1: #fff;
+  --surface-2: #f2f2f5;
+  --control: #fff;
+  --line: rgba(17, 24, 39, 0.08);
+  --line-strong: rgba(17, 24, 39, 0.23);
+  --scrim: rgba(17, 24, 39, 0.35);
+  --ink: #18191c;
+  --ink-2: #555861;
+  --ink-3: #696d78;
+  --brand: #2b5b84;
+  --brand-hover: #1f4769;
+  --brand-tint: rgba(43, 91, 132, 0.10);
+  --on-brand: #fff;
+  --positive: #247a3c;
+  --warning: #896015;
+  --warning-tint: #faf4e7;
+  --critical: #c62828;
+  --critical-tint: #fdf2f2;
+  --switch-off: #8a8d97;
+  --switch-thumb: #fff;
+  --chart-actual: var(--brand);
+  --chart-forecast: #527ea7;
+  --chart-trend: var(--ink-2);
+  --chart-positive: var(--positive);
+  --chart-warning: var(--warning);
+  --rim: 0 1px 2px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.11);
+  --elev-1: 0 8px 22px rgba(23, 29, 38, 0.12), var(--rim);
+  --font-ui: system-ui, "IBM Plex Sans JP", sans-serif;
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--line);
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #141517;
+    --sidebar: #1c1d21;
+    --surface-1: #24262b;
+    --surface-2: #1c1d21;
+    --control: #33353c;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.23);
+    --scrim: rgba(0, 0, 0, 0.55);
+    --ink: #f0f1f4;
+    --ink-2: #a0a4ae;
+    --ink-3: #9498a3;
+    --brand: #7faed6;
+    --brand-hover: #9ac1e2;
+    --brand-tint: rgba(127, 174, 214, 0.14);
+    --on-brand: #141517;
+    --positive: #52c978;
+    --warning: #e3ba6f;
+    --warning-tint: rgba(227, 186, 111, 0.13);
+    --critical: #f07171;
+    --critical-tint: rgba(240, 113, 113, 0.14);
+    --switch-off: #6c717b;
+    --chart-forecast: #92b8de;
+    --rim: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+    --elev-1: 0 8px 22px rgba(0, 0, 0, 0.36), var(--rim);
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--line);
+  }
 }
 
 html,
@@ -111,6 +142,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -130,23 +162,8 @@ body {
   display: none;
 }
 
-input,
-select,
-button,
-textarea {
-  font: inherit;
-}
-
-/* 数字・日付は Mono + tabular-nums で組む */
 @utility font-data {
-  font-family: var(--font-data);
   font-variant-numeric: tabular-nums;
-}
-
-/* 横スクロールする数値は、IBM Plex Mono の文字が行高を超えて
- * 縦スクロールを生まないようにする（overflow-x: auto は y も auto にする）。 */
-.font-data.overflow-x-auto {
-  line-height: 1.5;
 }
 
 /* キーボード操作時の可視フォーカス */

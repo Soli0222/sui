@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "min-w-0 rounded-[var(--radius-m)] border border-line bg-surface-1 p-4 sm:p-5",
+        "min-w-0 rounded-m bg-surface-2 p-4 sm:p-5",
         className,
       )}
       {...props}

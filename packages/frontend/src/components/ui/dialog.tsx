@@ -30,12 +30,12 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={cn(
-        "dialog-overlay fixed inset-0 bg-black/70",
+        "dialog-overlay fixed inset-0 bg-scrim",
         layer === "confirmation" ? "z-[80]" : "z-[70]",
       )} />
       <DialogPrimitive.Content
         className={cn(
-          "dialog-content fixed left-1/2 top-1/2 max-h-[90dvh] min-w-0 -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-l)] border border-line bg-surface-1 p-4 shadow-[var(--elev-1)] sm:p-6",
+          "dialog-content fixed left-1/2 top-1/2 max-h-[90dvh] min-w-0 -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-l bg-surface-1 p-4 shadow-elev-1 sm:p-6",
           layer === "confirmation" ? "z-[80]" : "z-[70]",
           sizeClass[size],
           className,

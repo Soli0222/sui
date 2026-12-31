@@ -38,5 +38,5 @@ test("keeps the total balance unchanged while reflecting transfers across accoun
   await expect(page.getByText("貯蓄口座", { exact: true }).locator("xpath=ancestor::tr | ancestor::li")).toContainText(formatCurrency(200000));
 
   await navigateTo(page, "/");
-  await expect(page.getByText("総資産").locator("..")).toContainText(formatCurrency(600000));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..")).toContainText(formatCurrency(600000));
 });

@@ -10,7 +10,7 @@ test("logs in through the IdP", async ({ page, baseURL }) => {
   await page.waitForURL(new URL("/", baseURL).href);
 
   await expect(page.locator("main")).toBeVisible();
-  await expect(page.getByText("総資産").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).first()).toBeVisible();
 });
 
 test("shows an allowlist rejection error", async ({ page }) => {

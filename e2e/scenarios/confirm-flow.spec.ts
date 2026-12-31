@@ -30,7 +30,7 @@ test("confirms a forecast event and reflects it in balances and transactions", a
   await waitForReload(page);
 
   await expect(page.locator("table").last().getByRole("cell", { name: "家賃" })).toHaveCount(0);
-  await expect(page.getByText("総資産").locator("..")).toContainText(formatCurrency(250000));
+  await expect(page.getByRole("heading", { name: "可処分残高（全口座）" }).locator("..")).toContainText(formatCurrency(250000));
 
   await navigateTo(page, "/accounts");
   await expect(page.getByText("生活口座", { exact: true }).locator("xpath=ancestor::tr | ancestor::li")).toContainText(formatCurrency(250000));

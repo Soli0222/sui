@@ -171,7 +171,7 @@ export function SettingsPage() {
               {tokens.map((token) => (
                 <div
                   key={token.id}
-                  className="flex flex-col gap-2 rounded-[var(--radius-s)] border border-line bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-s bg-surface-1 p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <div className="font-medium">{token.name}</div>

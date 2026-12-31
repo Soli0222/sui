@@ -34,7 +34,7 @@ export function useDashboardResources({ reloadKey, months, applyOffset, selected
     () => Promise.all([
       apiFetch<DashboardResponse>(dashboardPath(applyOffset)),
       apiFetch<Account[]>("/api/accounts"),
-    ]).then(([dashboard, accounts]) => ({ dashboard, accounts })),
+    ]).then(([dashboard, accounts]) => ({ dashboard, accounts, applyOffset })),
     [reloadKey, applyOffset],
   );
   const { data: eventsData, loading: eventsLoading, error: eventsError, setData: setEventsData } = useResource(
@@ -52,7 +52,7 @@ export function useDashboardResources({ reloadKey, months, applyOffset, selected
       apiFetch<DashboardEventsResponse>(eventsPath(months, applyOffset)),
       apiFetch<BalanceHistoryResponse>(historyPath({ selectedAccountId, startDate: chartDisplayStartDate, endDate: today, applyOffset })),
     ]);
-    setDashboardData({ dashboard: nextDashboard, accounts: nextAccounts });
+    setDashboardData({ dashboard: nextDashboard, accounts: nextAccounts, applyOffset });
     setEventsData(nextEvents);
     setBalanceHistoryData(nextHistory);
     setRefreshError(null);

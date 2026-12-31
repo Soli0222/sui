@@ -44,12 +44,15 @@ async function expectNoDocumentHorizontalScroll(page: Page) {
 }
 
 async function expectCardFillsMain(page: Page, testId: string) {
-  const main = await page.locator("main").boundingBox();
+  const main = await page.locator("main").evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(element);
+    return { left: left + parseFloat(paddingLeft), right: right - parseFloat(paddingRight) };
+  });
   const card = await page.getByTestId(testId).boundingBox();
-  expect(main).not.toBeNull();
   expect(card).not.toBeNull();
-  expect(Math.abs(card!.x - main!.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(card!.width - main!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(card!.x - main.left)).toBeLessThanOrEqual(1);
+  expect(Math.abs(card!.x + card!.width - main.right)).toBeLessThanOrEqual(1);
 }
 
 async function expectRecordFits(scope: Page | Locator, text: string, cardAction = false) {
@@ -159,7 +162,7 @@ test("keeps record cards readable at every target width", async ({ page }, testI
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await navigateTo(page, "/");
-    await page.getByRole("combobox", { name: "予測イベントの表示期間" }).selectOption({ label: "3ヶ月" });
+    await page.getByRole("radio", { name: "3ヶ月" }).click();
     await expect(page.getByRole("heading", { name: "確定キュー" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: `${overdueName} の実際の金額`, exact: true })).toBeVisible();
     await expectRecordFits(page, overdueName);

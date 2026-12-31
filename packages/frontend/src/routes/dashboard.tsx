@@ -5,20 +5,21 @@ import type {
   ForecastEvent,
   UiSettingsResponse,
 } from "@sui/shared";
+import { convertMinorUnitToJpy } from "@sui/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Repeat, TrendingUp, Wallet } from "lucide-react";
+import { ChevronRight, RefreshCw, Repeat, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import { AccountLevelList, type AccountLevelRow } from "../components/account-level-list";
 import { BalanceChart } from "../components/balance-chart";
-import { LevelHeader, type LevelHeaderStatus } from "../components/level-header";
+import { LevelHeader } from "../components/level-header";
 import { OffsetToggle } from "../components/offset-toggle";
-import { PeriodSelector } from "../components/period-selector";
 import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
+import { Button, IconButton } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { CardList } from "../components/ui/card-list";
 import { useEditingNavigation } from "../components/editing/editing-navigation";
 import { MoneyCell } from "../components/ui/responsive-table";
+import { SegmentedControl } from "../components/ui/segmented-control";
 import { Switch } from "../components/ui/switch";
 import { Table, TableWrapper } from "../components/ui/table";
 import { useDashboardResources } from "../hooks/use-dashboard-resources";
@@ -83,7 +84,7 @@ function formatSummaryEvent(event: DashboardResponse["nextIncome"] | DashboardRe
     return "なし";
   }
 
-  return `${formatDateWithYear(event.date)} ${event.description} ${formatCurrencyWithJpy(
+  return `${formatMonthDay(event.date)} ${event.description} ${formatCurrencyWithJpy(
     event.amount,
     event.currencyCode,
     event.amountJpy,
@@ -176,10 +177,40 @@ export function DashboardPage() {
         : selectedAccountEvents?.events ?? selectedAccountForecast?.events ?? [],
     [selectedAccountId, eventsData, dashboardData, selectedAccountEvents, selectedAccountForecast],
   );
+  const warnings = accountForecasts.flatMap((forecast) => forecast.warningLevel === "none" ? [] : [{
+    forecast,
+    firstNegativeDate: forecast.warningLevel === "red"
+      ? forecast.firstRealNegativeDate ?? forecast.minBalanceDate
+      : forecast.events.find((event) => event.balance < 0)?.date ?? forecast.minBalanceDate,
+  }]);
+  const worstRed = pickEarliestWarning(warnings.filter(({ forecast }) => forecast.warningLevel === "red"));
+  const warning = worstRed ?? pickEarliestWarning(warnings);
+  const warningForecast = warning?.forecast;
+  const warningAccount = accounts.find((account) => account.id === warningForecast?.accountId);
+  const shownOffset = dashboardData?.applyOffset ?? applyOffset;
+  const warningOffset = shownOffset ? warningAccount?.balanceOffset ?? 0 : 0;
+  const shortfallForecast = worstRed?.forecast;
+  const firstShortfall = warningForecast?.events.find((event) => event.balance + (worstRed ? warningOffset : 0) < 0);
+  const warningBalance = (warningForecast?.currentBalance ?? 0) + (worstRed ? warningOffset : 0);
+  const shortfall = useMemo(() => {
+    if (!shortfallForecast || selectedAccountId !== "total") return undefined;
+    const forecast = eventsData?.accountForecasts.find((item) => item.accountId === shortfallForecast.accountId);
+    if (!forecast) return undefined;
+    const toJpy = (balance: number) => convertMinorUnitToJpy(
+      Math.min(0, balance), shortfallForecast.currencyCode, shortfallForecast.exchangeRateToJpy,
+    );
+    return {
+      label: `${forecast.accountName}の資金不足`,
+      todayBalance: toJpy(shortfallForecast.currentBalance + warningOffset),
+      events: forecast.events.map((event) => ({
+        date: event.date, balance: toJpy(event.balance + warningOffset), description: event.description,
+      })),
+    };
+  }, [shortfallForecast, selectedAccountId, eventsData, warningOffset]);
   const { renderedChart, isChartLoading, hasChartError } = useDashboardChart({
     dashboard: dashboardData?.dashboard ?? null, selectedAccountForecast, chartForecast, balanceHistoryData,
     dashboardLoading, balanceHistoryLoading, eventsLoading, dashboardError, balanceHistoryError, eventsError,
-    today, chartDisplayStartDate, chartDisplayEndDate, applyOffset, showTrend,
+    today, chartDisplayStartDate, chartDisplayEndDate, applyOffset, showTrend, shortfall,
   });
   const tableForecast = selectedAccountEvents?.events ?? eventsData?.forecast ?? [];
   const overdueForecast = dashboardData?.dashboard.overdueForecast ?? [];
@@ -188,29 +219,12 @@ export function DashboardPage() {
     selectedOverdueCount, confirmRaw, confirmAmount, accountId, updateConfirmDraft, updateOverdueDraft,
     openConfirm, closeConfirm, handleConfirm, handleBatchConfirm } =
     useDashboardConfirmation({ accounts, overdueForecast, refreshForecast, setRefreshError });
-  const yellowForecasts = accountForecasts
-    .filter((forecast) => forecast.warningLevel === "yellow")
-    .map((forecast) => ({
-      accountName: forecast.accountName,
-      firstNegativeDate: forecast.events.find((event) => event.balance < 0)?.date ?? forecast.minBalanceDate,
-    }));
-  const redForecasts = accountForecasts
-    .filter((forecast) => forecast.warningLevel === "red")
-    .map((forecast) => ({
-      accountName: forecast.accountName,
-      firstNegativeDate: forecast.firstRealNegativeDate ?? forecast.minBalanceDate,
-    }));
-  const worstRed = pickEarliestWarning(redForecasts);
-  const worstYellow = pickEarliestWarning(yellowForecasts);
-  const levelStatus: LevelHeaderStatus = worstRed ? "critical" : worstYellow ? "warning" : "safe";
-  const criticalDays = worstRed
-    ? Math.max(0, Math.round((dateOnlyToTimestamp(worstRed.firstNegativeDate) - dateOnlyToTimestamp(today)) / DAY_MS))
-    : undefined;
-  const heroText = worstRed
-    ? `${formatMonthDay(worstRed.firstNegativeDate)} に ${worstRed.accountName} が赤字になります`
-    : worstYellow
-      ? `${formatMonthDay(worstYellow.firstNegativeDate)} に ${worstYellow.accountName} の可処分残高がマイナスになります`
-      : `${formatMonthDay(chartDisplayEndDate)}まで水位は保たれます`;
+  const daysUntilWarning = warning
+    ? Math.max(0, Math.round((dateOnlyToTimestamp(warning.firstNegativeDate) - dateOnlyToTimestamp(today)) / DAY_MS))
+    : 0;
+  const shortageAmount = warningBalance < 0 ? warningBalance : firstShortfall
+    ? firstShortfall.balance + (worstRed ? warningOffset : 0)
+    : null;
   const totalMinBalanceDate = dashboardData
     ? getMinimumForecastDate(
         dashboardData.dashboard.forecast,
@@ -222,14 +236,14 @@ export function DashboardPage() {
   const accountLevelRows: AccountLevelRow[] = [
     {
       id: "total" as const,
-      name: "全体",
+      name: "全口座",
       currentBalance: dashboardData?.dashboard.totalBalance ?? 0,
       currentBalanceJpy: dashboardData?.dashboard.totalBalance ?? 0,
       currencyCode: "JPY" as const,
       minBalance: dashboardData?.dashboard.minBalance ?? 0,
       minBalanceJpy: dashboardData?.dashboard.minBalance ?? 0,
       minBalanceDate: totalMinBalanceDate,
-      warningLevel: worstRed ? "red" : worstYellow ? "yellow" : "none",
+      warningLevel: "none",
     },
     ...accountForecasts.map((forecast) => ({
       id: forecast.accountId,
@@ -241,6 +255,8 @@ export function DashboardPage() {
       minBalanceJpy: forecast.minBalanceJpy,
       minBalanceDate: forecast.minBalanceDate,
       warningLevel: forecast.warningLevel,
+      firstNegativeDate: warnings.find(({ forecast: item }) => item.accountId === forecast.accountId)?.firstNegativeDate,
+      lastReconciledAt: accounts.find((account) => account.id === forecast.accountId)?.lastReconciledAt,
     })),
   ];
 
@@ -248,10 +264,12 @@ export function DashboardPage() {
     title,
     date,
     accountId,
+    applyOffset: explainOffset = applyOffset,
   }: {
     title: string;
     date: string;
     accountId?: string;
+    applyOffset?: boolean;
   }) => {
     const requestId = ++explainRequestId.current;
     setExplainDialog({
@@ -265,7 +283,7 @@ export function DashboardPage() {
 
     try {
       const data = await apiFetch<DashboardExplainResponse>(
-        buildDashboardExplainPath({ date, accountId, applyOffset }),
+        buildDashboardExplainPath({ date, accountId, applyOffset: explainOffset }),
       );
       setExplainDialog((current) =>
         requestId === explainRequestId.current && current?.date === date && current.accountId === accountId
@@ -292,7 +310,7 @@ export function DashboardPage() {
   };
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 sm:gap-7">
       {refreshError ? <div role="alert" className="flex items-center gap-2 text-sm text-critical">{refreshError}
         <Button variant="secondary" onClick={() => void refreshForecast().catch((error) => setRefreshError(getErrorMessage(error)))}>表示を再取得</Button>
       </div> : null}
@@ -300,75 +318,105 @@ export function DashboardPage() {
         <OnboardingCard onNavigate={navigate} />
       ) : null}
 
-      <Card className="reveal-stage-1 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-        <LevelHeader
-          status={levelStatus}
-          heroText={heroText}
-          criticalDays={criticalDays}
-          totalBalance={dashboardData?.dashboard.totalBalance ?? 0}
-          minBalanceLabel={formatCurrency(dashboardData?.dashboard.minBalance ?? 0)}
-          onMinBalanceClick={
-            dashboardData
-              ? () =>
-                  openExplain({
-                    title: "全体の最小残高の寄与分解",
+      <section className="grid min-w-0 gap-4 md:gap-6" aria-label="残高の概要">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-6">
+          <LevelHeader
+            applyOffset={shownOffset}
+            totalBalance={dashboardData?.dashboard.totalBalance ?? 0}
+            minBalanceLabel={formatCurrency(dashboardData?.dashboard.minBalance ?? 0)}
+            onMinBalanceClick={
+              dashboardData
+                ? () => void openExplain({
+                    title: "全口座の最小残高の内訳",
                     date: totalMinBalanceDate,
+                    applyOffset: shownOffset,
                   })
-              : undefined
-          }
-          nextIncomeLabel={formatSummaryEvent(dashboardData?.dashboard.nextIncome ?? null)}
-          nextExpenseLabel={formatSummaryEvent(dashboardData?.dashboard.nextExpense ?? null)}
-        />
-
-        <div className="min-w-0 border-t border-line pt-4">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold">
-                {selectedAccountForecast ? `${selectedAccountForecast.accountName} の残高推移` : "残高推移"}
-              </h2>
-              <p className="text-sm text-ink-2">
-                {selectedAccountForecast ? "選択した口座に影響するイベントのみ表示します。" : "全口座合計の残高チェーンです。"}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
+                : undefined
+            }
+            nextIncomeLabel={formatSummaryEvent(dashboardData?.dashboard.nextIncome ?? null)}
+            nextExpenseLabel={formatSummaryEvent(dashboardData?.dashboard.nextExpense ?? null)}
+          />
+          <div className="grid min-w-0 gap-0.5 sm:justify-items-end">
+            <SegmentedControl
+              aria-label="予測の表示期間"
+              className="w-full sm:w-80"
+              options={dashboardPeriodOptions}
+              value={periodPreset}
+              onChange={(value) => navigation.request(() => {
+                periodChangedByUser.current = true;
+                setPeriodPreset(value);
+              })}
+            />
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 sm:justify-end">
               <OffsetToggle checked={applyOffset} onChange={(value) => navigation.request(() => setApplyOffset(value))} />
-              <div
-                className="flex max-w-full min-w-0 items-center gap-3 rounded-[var(--radius-s)] border border-line bg-surface-2 px-4 py-2 text-sm"
-                title="実績残高の後方移動平均線を重ねて表示します"
-              >
-                <span className="min-w-0 truncate">移動平均</span>
+              <div className="flex min-w-0 items-center gap-2 text-xs text-ink-2">
+                <span>移動平均</span>
                 <Switch
                   checked={showTrend}
                   onChange={setShowTrend}
                   aria-label="実績残高の後方移動平均線を表示"
                 />
               </div>
-              <Button variant="ghost" onClick={() => setReloadKey((value) => value + 1)}>
-                再読込
-              </Button>
+              <IconButton aria-label="再読込" title="再読込" onClick={() => setReloadKey((value) => value + 1)}>
+                <RefreshCw aria-hidden="true" className="size-4" />
+              </IconButton>
             </div>
           </div>
-          <div className="h-[320px] min-w-0 sm:h-[420px]">
-            {!renderedChart && isChartLoading ? (
-              <ChartSkeleton />
-            ) : !renderedChart && hasChartError ? (
-              <StateMessage
-                message={dashboardError ?? balanceHistoryError ?? eventsError ?? "読み込みに失敗しました。"}
-                tone="danger"
-              />
-            ) : renderedChart ? (
-              <div className={cn("h-full min-h-0 min-w-0 transition-opacity duration-200", isChartLoading && "opacity-40")}>
-                <BalanceChart {...renderedChart} />
-              </div>
-            ) : null}
-          </div>
         </div>
-      </Card>
 
-      <Card className="reveal-stage-2">
-        <h2 className="mb-4 text-lg font-semibold">口座別の水位</h2>
+        {warning && warningForecast ? (
+          <div className={cn("flex items-center gap-2 rounded-m px-3 py-2 text-xs sm:gap-2.5 sm:px-3.5 sm:text-sm",
+            worstRed ? "bg-critical-tint text-critical" : "bg-warning-tint text-warning")}>
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+            <p role="status" className="min-w-0 flex-1 break-words">
+              {formatMonthDay(warning.firstNegativeDate)}に<strong>{warningForecast.accountName}</strong>の
+              {worstRed ? "実残高" : "可処分残高"}が
+              {shortageAmount !== null
+                ? <><strong>{formatCurrency(Math.abs(shortageAmount), warningForecast.currencyCode)}</strong>不足する見込みです</>
+                : "マイナスになる見込みです"}
+              {daysUntilWarning > 0 ? `（あと${daysUntilWarning}日）` : null}
+            </p>
+            <button
+              type="button"
+              aria-label="内訳を見る"
+              className="inline-flex min-h-7 shrink-0 items-center gap-0.5 rounded-s font-semibold text-brand hover:underline"
+              onClick={() => void openExplain({
+                title: `${warningForecast.accountName}の残高の内訳`,
+                date: warning.firstNegativeDate,
+                accountId: warningForecast.accountId,
+                applyOffset: worstRed ? false : shownOffset,
+              })}
+            >
+              内訳<span className="hidden sm:inline">を見る</span><ChevronRight aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="min-w-0" aria-labelledby="dashboard-chart-title">
+        <h2 id="dashboard-chart-title" className="break-words text-lg font-semibold">
+          {selectedAccountForecast ? `${selectedAccountForecast.accountName} の残高推移` : "残高推移"}
+        </h2>
+        <div className="h-[270px] min-w-0 sm:h-[310px]">
+          {!renderedChart && isChartLoading ? (
+            <ChartSkeleton />
+          ) : !renderedChart && hasChartError ? (
+            <StateMessage
+              message={dashboardError ?? balanceHistoryError ?? eventsError ?? "読み込みに失敗しました。"}
+              tone="danger"
+            />
+          ) : renderedChart ? (
+            <div className={cn("h-full min-h-0 min-w-0 transition-opacity duration-200", isChartLoading && "opacity-40")}>
+              <BalanceChart {...renderedChart} />
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      <section aria-labelledby="dashboard-accounts-title">
+        <h2 id="dashboard-accounts-title" className="mb-2.5 text-lg font-semibold">口座一覧</h2>
         <AccountLevelList rows={accountLevelRows} selectedId={selectedAccountId} onSelect={(value) => navigation.request(() => setSelectedAccountId(value))} />
-      </Card>
+      </section>
 
       <OverdueQueue accounts={accounts} visibleOverdueForecast={visibleOverdueForecast}
         staleOverdueIds={staleOverdueIds} overdueDrafts={overdueDrafts} setOverdueDrafts={setOverdueDrafts}
@@ -382,18 +430,6 @@ export function DashboardPage() {
           <h2 className="min-w-0 break-words text-xl font-semibold">
             {selectedAccountForecast ? `${selectedAccountForecast.accountName} の予測イベント` : "予測イベント"}
           </h2>
-          <PeriodSelector
-            ariaLabel="予測イベントの表示期間"
-            className="w-full min-w-28 sm:w-auto"
-            presets={dashboardPeriodOptions}
-            selected={periodPreset}
-            onChange={(value) => {
-              navigation.request(() => {
-                periodChangedByUser.current = true;
-                setPeriodPreset(value);
-              });
-            }}
-          />
         </div>
         <p className="mb-4 max-w-4xl text-sm text-ink-2">
           当日以降の未確定イベントだけを表示します。予測は予定収支、クレジットカード請求、ローン返済から生成し、

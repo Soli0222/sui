@@ -25,6 +25,36 @@ export type BalanceChartInputPoint = {
   description?: string;
 };
 
+export function projectDailyShortfalls(
+  timestamps: readonly number[],
+  today: string,
+  todayBalance: number,
+  events: readonly BalanceChartInputPoint[],
+) {
+  const ordered = events.slice().sort((a, b) => a.date.localeCompare(b.date));
+  const todayTime = dateOnlyToTimestamp(today);
+  let index = 0;
+  let closing = Math.min(0, todayBalance);
+  let previous = 0;
+  return timestamps.map((timestamp) => {
+    if (timestamp < todayTime) return undefined;
+    while (index < ordered.length && dateOnlyToTimestamp(ordered[index].date) < timestamp) {
+      closing = Math.min(0, ordered[index++].balance);
+    }
+    // Capture the day's lowest event balance while carrying only the closing balance forward.
+    let minimum = timestamp === todayTime ? closing : 0;
+    const hasEvents = index < ordered.length && dateOnlyToTimestamp(ordered[index].date) === timestamp;
+    while (index < ordered.length && dateOnlyToTimestamp(ordered[index].date) === timestamp) {
+      closing = Math.min(0, ordered[index++].balance);
+      minimum = Math.min(minimum, closing);
+    }
+    if (!hasEvents) minimum = closing;
+    const balance = minimum < 0 || previous < 0 ? minimum : undefined;
+    previous = minimum;
+    return balance;
+  });
+}
+
 export type DailyBalanceChartPoint = BalanceChartInputPoint & {
   timestamp: number;
   eventCount: number;

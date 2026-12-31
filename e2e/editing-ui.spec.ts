@@ -16,7 +16,7 @@ async function seedEditorSubject() {
 
 async function openEditor(page: Page, alreadyOnPage = false) {
   if (!alreadyOnPage) await navigateTo(page, "/recurring");
-  const row = page.locator("li.rounded-2xl").filter({ hasText: subject }).first();
+  const row = page.locator("main li").filter({ hasText: subject }).first();
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: `${subject}を編集` }).click();
   const panel = page.locator(".edit-editor-modal");
@@ -30,7 +30,7 @@ test("keeps one draft and the save area usable across editing widths and a short
   await seedEditorSubject();
   await page.setViewportSize({ width: 1920, height: 900 });
   const panel = await openEditor(page);
-  const row = page.locator("li.rounded-2xl").filter({ hasText: subject }).first();
+  const row = page.locator("main li").filter({ hasText: subject }).first();
   const name = panel.getByLabel("カテゴリ名 *");
   await name.fill(`${subject}・変更中`);
   await expect(panel.getByRole("status")).toContainText("未保存の変更");
@@ -53,8 +53,8 @@ test("keeps one draft and the save area usable across editing widths and a short
       const rect = dialog.getBoundingClientRect();
       const footerRect = footer.getBoundingClientRect();
       const bodyRect = body.getBoundingClientRect();
-      const list = [...document.querySelectorAll<HTMLUListElement>("ul")]
-        .find((element) => element.querySelector("li.rounded-2xl")?.textContent?.includes("横断確認用"));
+      const list = [...document.querySelectorAll<HTMLUListElement>("main ul")]
+        .find((element) => [...element.children].some((row) => row.textContent.includes("横断確認用")));
       return { viewport: document.documentElement.clientWidth, documentWidth: document.documentElement.scrollWidth,
         left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom, width: rect.width,
         footerTop: footerRect.top, footerBottom: footerRect.bottom, bodyBottom: bodyRect.bottom,

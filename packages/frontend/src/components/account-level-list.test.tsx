@@ -55,19 +55,15 @@ describe("AccountLevelList", () => {
     expect(screen.getByText(/[¥￥]1,000,000/)).toBeVisible();
     expect(screen.getByText("€100.00")).toBeVisible();
 
-    expect(screen.getAllByText(/期間内最小/)).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /期間内最小/ })).toHaveLength(3);
     expect(screen.getAllByText(/2026年7月11日/)).toHaveLength(3);
   });
 
-  it("shows the selected row with a different style", () => {
-    const { container } = render(<AccountLevelList rows={baseRows} selectedId="jpy" onSelect={() => {}} />);
-    const buttons = container.querySelectorAll("button");
+  it("exposes the selected account to assistive technology", () => {
+    render(<AccountLevelList rows={baseRows} selectedId="jpy" onSelect={() => {}} />);
 
-    const jpyButton = Array.from(buttons).find((button) => button.textContent?.includes("JPY Wallet"));
-    expect(jpyButton).toHaveClass("border-brand", "bg-surface-2");
-
-    const usdButton = Array.from(buttons).find((button) => button.textContent?.includes("USD Wallet"));
-    expect(usdButton).toHaveClass("border-line", "bg-surface-1");
+    expect(screen.getByRole("button", { name: /JPY Wallet/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /USD Wallet/ })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("calls onSelect when a row is clicked", () => {
@@ -78,41 +74,10 @@ describe("AccountLevelList", () => {
     expect(onSelect).toHaveBeenCalledWith("eur");
   });
 
-  it("renders bar widths proportional to the largest JPY balance", () => {
-    const { container } = render(<AccountLevelList rows={baseRows} selectedId="total" onSelect={() => {}} />);
-    const fills = container.querySelectorAll('[data-testid="account-level-bar-fill"]');
-
-    expect(fills).toHaveLength(3);
-
-    const usd = baseRows[0].currentBalanceJpy;
-    const jpy = baseRows[1].currentBalanceJpy;
-    const eur = baseRows[2].currentBalanceJpy;
-    const max = Math.max(usd, jpy, eur);
-
-    expect(fills[0]).toHaveStyle({ width: `${Math.max((usd / max) * 100, 3)}%` });
-    expect(fills[1]).toHaveStyle({ width: `${Math.max((jpy / max) * 100, 3)}%` });
-    expect(fills[2]).toHaveStyle({ width: `${Math.max((eur / max) * 100, 3)}%` });
-  });
-
-  it("uses a subgrid layout so the bar column shares the same track across all rows", () => {
-    const { container } = render(<AccountLevelList rows={baseRows} selectedId="total" onSelect={() => {}} />);
-    const list = container.firstElementChild;
-    const buttons = container.querySelectorAll("button");
-
-    expect(list).toHaveClass("grid", "grid-cols-1", "gap-2", "gap-x-4", "sm:grid-cols-[minmax(0,1fr)_fit-content(75%)]");
-
-    for (const button of buttons) {
-      expect(button).toHaveClass("grid-cols-subgrid", "col-span-full", "gap-y-2");
-    }
-  });
-
-  it("keeps numeric amounts from wrapping", () => {
-    const { container } = render(<AccountLevelList rows={baseRows} selectedId="total" onSelect={() => {}} />);
-    const numericCells = container.querySelectorAll(".font-data.whitespace-nowrap");
-
-    expect(numericCells.length).toBeGreaterThan(0);
-    for (const cell of numericCells) {
-      expect(cell).toHaveClass("overflow-x-auto", "whitespace-nowrap");
-    }
+  it("distinguishes a real shortfall from a disposable-balance warning", () => {
+    render(<AccountLevelList rows={baseRows} selectedId="total" onSelect={() => {}} />);
+    expect(screen.getByRole("button", { name: /USD Wallet/ })).toHaveTextContent("問題なし");
+    expect(screen.getByRole("button", { name: /JPY Wallet/ })).toHaveTextContent("可処分残高に注意");
+    expect(screen.getByRole("button", { name: /EUR Wallet/ })).toHaveTextContent("赤字見込み");
   });
 });

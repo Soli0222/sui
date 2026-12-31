@@ -33,7 +33,7 @@ export function SegmentedControl<TValue extends string>({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
-      className={cn("inline-flex w-full min-w-0 rounded-[var(--radius-m)] border border-line bg-surface-2 p-1", className)}
+      className={cn("inline-flex w-full min-w-0 gap-0.5 rounded-s bg-surface-2 p-0.5", className)}
     >
       {options.map((option, index) => (
         <button
@@ -55,8 +55,8 @@ export function SegmentedControl<TValue extends string>({
             event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
           }}
           className={cn(
-            "min-h-9 min-w-0 flex-1 truncate rounded-[var(--radius-s)] px-3 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
-            value === option.value ? "bg-brand text-[#0B0E13]" : "text-ink-2 hover:text-ink",
+            "min-h-9 min-w-0 flex-1 truncate rounded-[6px] px-2 py-1.5 text-sm font-medium transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+            value === option.value ? "bg-control text-ink shadow-rim" : "text-ink-2 hover:text-ink",
           )}
         >
           {option.label}

@@ -4,8 +4,28 @@ import {
   buildDenseChartData,
   buildMovingAverageSeries,
   dateOnlyToTimestamp,
+  projectDailyShortfalls,
   timestampToDateOnly,
 } from "./balance-chart";
+
+describe("projectDailyShortfalls", () => {
+  it("starts at today, keeps an intraday shortfall, and carries the closing balance", () => {
+    const dates = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((day) => `2026-07-0${day}`);
+    expect(projectDailyShortfalls(dates.map(dateOnlyToTimestamp), dates[1], 1_500, [
+      { date: dates[2], balance: -1_000 },
+      { date: dates[2], balance: 400 },
+      { date: dates[5], balance: -2_000 },
+      { date: dates[7], balance: 1_000 },
+    ])).toEqual([undefined, undefined, -1_000, 0, undefined, -2_000, -2_000, 0, undefined]);
+  });
+
+  it("includes a shortfall that already exists on the current date", () => {
+    const today = "2026-07-01";
+    expect(projectDailyShortfalls([dateOnlyToTimestamp(today)], today, -500, [
+      { date: today, balance: 2_000 },
+    ])).toEqual([-500]);
+  });
+});
 
 describe("buildMovingAverageSeries", () => {
   it("returns an empty array for empty input", () => {

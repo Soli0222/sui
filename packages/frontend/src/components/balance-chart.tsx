@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { SupportedCurrencyCode } from "@sui/shared";
 import { usePrefersReducedMotion } from "../hooks/use-prefers-reduced-motion";
 import { convertCurrencyInputToJpy, formatCurrency, formatDate, formatManUnit } from "../lib/format";
@@ -24,6 +24,7 @@ import {
   dateOnlyToTimestamp,
   formatChartAxisTick,
   isMoreThanThreeMonths,
+  projectDailyShortfalls,
   roundedStepAfter,
   timestampToDateOnly,
   type BalanceChartInputPoint,
@@ -37,12 +38,18 @@ type BalanceChartPoint = BalanceChartInputPoint;
 
 type BalanceChartDatum = ChartDataPoint;
 
-const CHART_MARGIN = { left: 12, right: 12, top: 12, bottom: 8 };
-const Y_AXIS_WIDTH = 56;
+const CHART_MARGIN = { left: 0, right: 16, top: 12, bottom: 2 };
+const Y_AXIS_WIDTH = 55;
 const X_AXIS_HEIGHT = 28;
 const INITIAL_ANIMATION_MS = 400;
 // 角を丸めた階段曲線。残高の階段的な意味論は保ちつつ、段差の 90 度の角をやわらげる。
 const roundedStepCurve = roundedStepAfter();
+
+export type BalanceChartShortfall = {
+  label: string;
+  todayBalance: number;
+  events: BalanceChartPoint[];
+};
 
 function useElementSize() {
   const ref = useRef<HTMLDivElement>(null);
@@ -109,7 +116,7 @@ function getMinimumForecastPoint(points: DailyBalanceChartPoint[], domain: [numb
 
 function getTooltipEntry(
   payload: TooltipContentProps["payload"],
-  dataKey: "actualBalance" | "forecastBalance" | "trendBalance" | "trendForecastBalance",
+  dataKey: "actualBalance" | "forecastBalance" | "trendBalance" | "trendForecastBalance" | "shortfallBalance",
 ) {
   return payload.find((entry) => entry.dataKey === dataKey && entry.value !== null && entry.value !== undefined);
 }
@@ -129,6 +136,8 @@ function getTooltipSeriesLabel(
   if (entry.dataKey === "forecastBalance") {
     return "予測";
   }
+
+  if (entry.dataKey === "shortfallBalance") return "border-solid border-critical";
 
   if (entry.dataKey === "trendBalance" || entry.dataKey === "trendForecastBalance") {
     return defaultTrendLabel;
@@ -167,11 +176,13 @@ function BalanceTooltip({
   }
 
   const trendEntry = getTooltipEntry(payload, "trendBalance");
+  const shortfallEntry = getTooltipEntry(payload, "shortfallBalance");
   const entries = [
     getTooltipEntry(payload, "actualBalance"),
     getTooltipEntry(payload, "forecastBalance"),
     trendEntry,
     ...(trendEntry == null ? [getTooltipEntry(payload, "trendForecastBalance")] : []),
+    typeof shortfallEntry?.value === "number" && shortfallEntry.value < 0 ? shortfallEntry : undefined,
   ].filter((entry): entry is NonNullable<typeof entry> => entry != null && typeof entry.value === "number");
 
   if (entries.length === 0) {
@@ -184,7 +195,7 @@ function BalanceTooltip({
   }
 
   return (
-    <div className="max-w-64 rounded-2xl border border-line bg-[rgba(18,22,30,0.96)] px-3 py-2 shadow-xl">
+    <div className="max-w-64 rounded-m bg-surface-1 px-3 py-2 shadow-elev-1">
       <div className="font-data text-xs text-ink-2">{formatDate(firstPoint.date)}</div>
       {entries.map((entry) => {
         const point = entry.payload as Partial<BalanceChartDatum> | undefined;
@@ -207,7 +218,9 @@ function BalanceTooltip({
                 {seriesLabel}
               </div>
             ) : null}
-            <div className="font-data text-base font-semibold text-ink">{formatCurrency(value, currencyCode)}</div>
+            <div className={cn("font-data text-base font-semibold", entry.dataKey === "shortfallBalance" ? "text-critical" : "text-ink")}>
+              {formatCurrency(value, currencyCode)}
+            </div>
             {jpyValue !== null ? (
               <div className="font-data mt-0.5 text-xs text-ink-2">{formatCurrency(jpyValue, "JPY")}</div>
             ) : null}
@@ -223,13 +236,15 @@ function ChartLegend({
   showForecast,
   showTrend,
   trendLabel,
+  shortfallLabel,
 }: {
   showForecast: boolean;
   showTrend: boolean;
   trendLabel: string;
+  shortfallLabel?: string;
 }) {
   return (
-    <div className="pointer-events-none absolute right-2 top-2 flex items-center gap-3 rounded-full border border-line bg-[rgba(17,21,28,0.72)] px-2.5 py-1 text-[11px] text-ink-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-0.5 py-1 text-[11px] text-ink-2">
       <span className="flex items-center gap-1.5">
         <span className="inline-block h-0 w-3 border-t-2 border-solid border-chart-actual" />
         実績
@@ -246,6 +261,10 @@ function ChartLegend({
           {trendLabel}
         </span>
       ) : null}
+      {shortfallLabel ? <span className="flex min-w-0 items-center gap-1.5">
+        <span className="inline-block h-0 w-3 shrink-0 border-t-2 border-critical" />
+        <span className="break-words">{shortfallLabel}</span>
+      </span> : null}
     </div>
   );
 }
@@ -263,6 +282,7 @@ export function BalanceChart({
   exchangeRateToJpy = 1,
   disposableZero = false,
   showTrend = false,
+  shortfall,
 }: {
   data: BalanceChartPoint[];
   forecastData?: BalanceChartPoint[];
@@ -276,8 +296,10 @@ export function BalanceChart({
   exchangeRateToJpy?: number;
   disposableZero?: boolean;
   showTrend?: boolean;
+  shortfall?: BalanceChartShortfall;
 }) {
   const [chartRef, chartSize] = useElementSize();
+  const gradientId = useId();
   const prefersReducedMotion = usePrefersReducedMotion();
   // 初回マウントの直後に true へ切り替える。以降の再レンダー（期間・口座・オフセットの
   // 切替でデータが変わる場合）は shouldAnimate が false になり、再アニメーションを起こさない。
@@ -297,7 +319,6 @@ export function BalanceChart({
     displayEndDate,
     currentBalance,
   });
-
   useEffect(() => {
     const frame = requestAnimationFrame(() => setHasAnimatedOnce(true));
     return () => cancelAnimationFrame(frame);
@@ -321,6 +342,18 @@ export function BalanceChart({
     ? buildMovingAverageSeries(actualLineSeries, windowDays, forecastLineSeries)
     : { actual: [] as MovingAveragePoint[], forecast: [] as MovingAveragePoint[] };
 
+  const denseData = buildDenseChartData({
+    actualLineSeries,
+    forecastLineSeries,
+    trendLineSeries,
+    trendForecastLineSeries,
+    xDomain,
+  });
+  const shortfalls = shortfall && todayPoint ? projectDailyShortfalls(
+    denseData.map((point) => point.timestamp), todayPoint.date, shortfall.todayBalance, shortfall.events,
+  ) : [];
+  const hasShortfall = shortfalls.some((balance) => balance !== undefined && balance < 0);
+  const chartData = hasShortfall ? denseData.map((point, index) => ({ ...point, shortfallBalance: shortfalls[index] })) : denseData;
   const visibleBalances = [
     ...actualLineSeries,
     ...forecastLineSeries,
@@ -329,7 +362,12 @@ export function BalanceChart({
   ]
     .filter((point) => isInDomain(point, xDomain))
     .map((point) => point.balance);
-  const { domain: chartDomain, ticks: yTicks } = buildNiceYAxis(visibleBalances, currentBalance);
+  for (const balance of shortfalls) {
+    if (balance !== undefined) visibleBalances.push(balance);
+  }
+  const { domain: chartDomain, ticks: yTicks } = buildNiceYAxis(
+    forecastData !== undefined ? [...visibleBalances, 0] : visibleBalances, currentBalance,
+  );
   const visibleMinBalance = Math.min(...(visibleBalances.length > 0 ? visibleBalances : [currentBalance]));
   const showZeroLine = chartDomain[0] <= 0 && chartDomain[1] >= 0;
   const showNegativeArea = visibleMinBalance < 0 && showZeroLine;
@@ -342,13 +380,6 @@ export function BalanceChart({
     todayTimestamp !== undefined && todayTimestamp >= xDomain[0] && todayTimestamp <= xDomain[1];
   const minimumForecastPoint = getMinimumForecastPoint(forecastEventSeries, xDomain);
   const forecastEventTimestamps = new Set(forecastEventSeries.map((point) => point.timestamp));
-  const chartData = buildDenseChartData({
-    actualLineSeries,
-    forecastLineSeries,
-    trendLineSeries,
-    trendForecastLineSeries,
-    xDomain,
-  });
   const xTicks = buildTimeScaleTicks(timestampToDateOnly(xDomain[0]), timestampToDateOnly(xDomain[1]));
   const zeroLineLabel = disposableZero ? "¥0（可処分ゼロ）" : "¥0";
 
@@ -380,7 +411,14 @@ export function BalanceChart({
   const shouldAnimate = !prefersReducedMotion && !hasAnimatedOnce;
 
   return (
-    <div ref={chartRef} className="relative h-full w-full min-h-0 min-w-0">
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <ChartLegend
+        showForecast={forecastLineSeries.length > 0}
+        showTrend={trendLineSeries.length > 0 || trendForecastLineSeries.length > 0}
+        trendLabel={trendLabel}
+        shortfallLabel={hasShortfall ? shortfall?.label : undefined}
+      />
+      <div ref={chartRef} className="relative w-full min-h-0 min-w-0 flex-1">
       {chartSize.width > 0 && chartSize.height > 0 ? (
         <>
           <ComposedChart
@@ -390,24 +428,20 @@ export function BalanceChart({
             width={chartSize.width}
           >
             <defs>
-              <linearGradient id="balance-actual-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="var(--chart-actual)" stopOpacity={0.22} />
+              <linearGradient id={`${gradientId}-actual`} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="var(--chart-actual)" stopOpacity={0.13} />
                 <stop offset="100%" stopColor="var(--chart-actual)" stopOpacity={0} />
               </linearGradient>
-              <linearGradient id="balance-forecast-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="var(--chart-forecast)" stopOpacity={0.2} />
-                <stop offset="100%" stopColor="var(--chart-forecast)" stopOpacity={0} />
-              </linearGradient>
             </defs>
-            <CartesianGrid horizontal vertical={false} stroke="var(--line)" strokeOpacity={0.4} />
-            {showNegativeArea ? (
+            <CartesianGrid horizontal vertical={false} stroke="var(--line)" />
+            {showNegativeArea && !hasShortfall ? (
               <ReferenceArea
                 x1={xDomain[0]}
                 x2={xDomain[1]}
                 y1={chartDomain[0]}
                 y2={0}
                 fill="var(--critical)"
-                fillOpacity={0.1}
+                fillOpacity={0.06}
                 strokeOpacity={0}
               />
             ) : null}
@@ -415,9 +449,8 @@ export function BalanceChart({
               <ReferenceLine
                 y={0}
                 stroke="var(--line-strong)"
-                strokeDasharray="4 4"
                 label={
-                  showNegativeArea
+                  showNegativeArea && !hasShortfall
                     ? {
                         value: zeroLineLabel,
                         position: "insideBottomLeft",
@@ -437,7 +470,7 @@ export function BalanceChart({
                 y={minimumForecastPoint.balance}
                 r={3}
                 fill={minimumForecastPoint.balance < 0 ? "var(--critical)" : "var(--chart-forecast)"}
-                stroke="var(--ink)"
+                stroke="var(--bg)"
                 strokeWidth={1}
               />
             ) : null}
@@ -448,7 +481,8 @@ export function BalanceChart({
               ticks={xTicks}
               stroke="var(--line-strong)"
               height={X_AXIS_HEIGHT}
-              tick={{ fontSize: 11, fill: "var(--ink-3)", fontFamily: "var(--font-data)" }}
+              tick={{ fontSize: 11, fill: "var(--ink-2)" }}
+              axisLine={false}
               tickLine={false}
               tickMargin={6}
               minTickGap={24}
@@ -462,7 +496,8 @@ export function BalanceChart({
               width={Y_AXIS_WIDTH}
               domain={chartDomain}
               ticks={yTicks}
-              tick={{ fontSize: 11, fill: "var(--ink-3)", fontFamily: "var(--font-data)" }}
+              tick={{ fontSize: 11, fill: "var(--ink-2)" }}
+              axisLine={false}
               tickLine={false}
               allowDataOverflow
             />
@@ -478,16 +513,27 @@ export function BalanceChart({
               )}
               cursor={{ stroke: "var(--line-strong)", strokeDasharray: "4 4" }}
             />
+            {hasShortfall ? <Area
+              type="stepAfter"
+              dataKey="shortfallBalance"
+              name={shortfall?.label}
+              baseValue={0}
+              stroke="var(--critical)"
+              strokeWidth={1.5}
+              fill="var(--critical)"
+              fillOpacity={0.10}
+              isAnimationActive={false}
+              dot={false}
+              activeDot={false}
+            /> : null}
             {actualLineSeries.length > 0 ? (
               <Area
                 type={roundedStepCurve}
                 dataKey="actualBalance"
-                baseValue={chartDomain[0]}
+                baseValue={showZeroLine ? 0 : chartDomain[0]}
                 stroke="var(--chart-actual)"
-                strokeWidth={2}
-                strokeOpacity={0.55}
-                fill="url(#balance-actual-fill)"
-                fillOpacity={0.55}
+                strokeWidth={2.4}
+                fill={`url(#${gradientId}-actual)`}
                 dot={false}
                 activeDot={{ r: 4 }}
                 isAnimationActive={shouldAnimate}
@@ -501,10 +547,9 @@ export function BalanceChart({
                 dataKey="forecastBalance"
                 baseValue={chartDomain[0]}
                 stroke="var(--chart-forecast)"
-                strokeDasharray="7 6"
-                strokeWidth={2}
-                fill="url(#balance-forecast-fill)"
-                fillOpacity={1}
+                strokeDasharray="5 4"
+                strokeWidth={2.25}
+                fill="none"
                 dot={(dotProps: { cx?: number; cy?: number; payload?: BalanceChartDatum; index?: number }) => {
                   const { cx, cy, payload, index } = dotProps;
                   if (
@@ -519,7 +564,7 @@ export function BalanceChart({
                   return (
                     <g key={`forecast-dot-${index}`}>
                       <circle cx={cx} cy={cy} r={8} fill="transparent" />
-                      <circle cx={cx} cy={cy} r={3} fill="var(--chart-forecast)" />
+                      <circle cx={cx} cy={cy} r={2.1} fill="var(--chart-forecast)" />
                     </g>
                   );
                 }}
@@ -561,14 +606,9 @@ export function BalanceChart({
               />
             ) : null}
           </ComposedChart>
-          <ChartLegend
-            showForecast={forecastLineSeries.length > 0}
-            showTrend={trendLineSeries.length > 0 || trendForecastLineSeries.length > 0}
-            trendLabel={trendLabel}
-          />
           {showTodayLine ? (
             <div
-              className="pointer-events-none absolute -translate-x-1/2 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] text-ink-2"
+              className="pointer-events-none absolute -translate-x-1/2 rounded-s bg-bg px-1.5 py-0.5 text-[11px] font-semibold text-brand"
               style={{ left: scaleX(todayTimestamp), top: plotTop }}
             >
               今日
@@ -577,8 +617,8 @@ export function BalanceChart({
           {minimumForecastPoint ? (
             <div
               className={cn(
-                "pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-full px-2 py-0.5 text-[11px] font-medium",
-                minimumForecastPoint.balance < 0 ? "bg-critical/20 text-critical" : "bg-surface-2 text-ink-2",
+                "pointer-events-none absolute -translate-x-1/2 -translate-y-full rounded-s px-1.5 py-0.5 text-[11px] font-medium",
+                minimumForecastPoint.balance < 0 ? "bg-critical-tint text-critical" : "bg-surface-2 text-ink-2",
               )}
               style={{
                 left: scaleX(minimumForecastPoint.timestamp),
@@ -590,6 +630,7 @@ export function BalanceChart({
           ) : null}
         </>
       ) : null}
+      </div>
     </div>
   );
 }
