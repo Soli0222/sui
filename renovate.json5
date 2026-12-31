@@ -1,27 +1,11 @@
 {
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "github>Soli0222/repo-baseline",
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'github>Soli0222/repo-baseline',
+    'github>Soli0222/repo-baseline:chart-app',
+    'github>Soli0222/repo-baseline:node-track',
   ],
-  reviewers: ['Soli0222'],
-  prConcurrentLimit: 20,
-  prHourlyLimit: 10,
-  "rangeStrategy": "bump",
-  'helm-values': {
-    enabled: false,
-  },
   customManagers: [
-    {
-      customType: 'regex',
-      managerFilePatterns: [
-        '/^charts/.+/values\\.yaml$/',
-      ],
-      matchStrings: [
-        'repository:\\s*(?<depName>[^\\s]+)\\s+tag:\\s*["\'](?<currentValue>[^"\']+)["\']',
-      ],
-      datasourceTemplate: 'docker',
-      versioningTemplate: 'docker',
-    },
     // Chart.yaml の appVersion を「公開済みの」image に追従させる。
     // 通常は release-please の PR が appVersion を更新する。
     // パイプライン外で公開された image への追従用に残している。
@@ -37,89 +21,19 @@
       versioningTemplate: 'docker',
     },
   ],
-  // image tag / appVersion を上げたら同じ PR で chart version の patch を上げる。
-  // これが無いと chart-guard の経路 B が成立しない。
-  // experimental な機能なので renovate のバージョン更新時は挙動を確認する。
-  bumpVersions: [
-    {
-      filePatterns: [
-        '{{packageFileDir}}/Chart.yaml',
-      ],
-      matchStrings: [
-        '(?:^|\\n)version:\\s*(?<version>[^\\s]+)',
-      ],
-      bumpType: 'patch',
-    },
-  ],
-  "packageRules": [
+  packageRules: [
     {
       description: 'Keep the root ESLint compiler API on TypeScript 6 until typescript-eslint supports TypeScript 7',
-      matchManagers: ['npm'],
-      matchFileNames: ['package.json'],
-      matchPackageNames: ['typescript'],
-      allowedVersions: '<7',
-    },
-    {
-      description: 'chart が参照する image の追従。chart-guard が経路 B を強制する',
       matchManagers: [
-        'custom.regex',
+        'npm',
       ],
       matchFileNames: [
-        'charts/**',
+        'package.json',
       ],
-      commitMessageTopic: 'Chart image {{depName}}',
-      semanticCommitType: 'chore',
-      semanticCommitScope: 'chart',
-      addLabels: [
-        'chart',
+      matchPackageNames: [
+        'typescript',
       ],
-      automerge: true,
-      automergeType: 'pr',
-      platformAutomerge: false,
-    },
-    {
-      description: 'Review major chart image updates, matching the other application repositories',
-      matchManagers: ['custom.regex'],
-      matchFileNames: ['charts/**'],
-      matchUpdateTypes: ['major'],
-      automerge: false,
-      addLabels: ['major-update'],
-    },
-    {
-      "description": "Track the latest stable Node.js release, including new majors before LTS.",
-      "matchPackageNames": [
-        "node",
-        "@types/node"
-      ],
-      "versioning": "npm",
-      "enabled": true,
-      "ignoreUnstable": true,
-      "separateMajorMinor": false,
-      "automerge": true,
-      "semanticCommitType": "fix"
-    },
-    {
-      "description": "Do not delay runtime security updates; keep npm package cooldowns.",
-      "matchPackageNames": [
-        "node"
-      ],
-      "groupName": "Node.js",
-      "prPriority": 10,
-      "prConcurrentLimit": 0,
-      "branchConcurrentLimit": 0,
-      "prHourlyLimit": 0,
-      "minimumReleaseAge": "0 days",
-      "minimumReleaseAgeBehaviour": "timestamp-optional"
-    },
-    {
-      "description": "Separate the Docker variant from the stable Node.js version.",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "node"
-      ],
-      "versionCompatibility": "^(?<version>[^-]+)(?<compatibility>-.*)?$"
+      allowedVersions: '<7',
     },
   ],
 }
