@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.9.1](https://github.com/Soli0222/sui/compare/2.9.0...2.9.1) (2027-01-02)
+
+
+### バグ修正・依存関係の更新
+
+* **deps:** update node @fontsource/ibm-plex-sans-jp to ^6.0.1 ([#988](https://github.com/Soli0222/sui/issues/988)) ([b25a8fc](https://github.com/Soli0222/sui/commit/b25a8fcc16c280d8813ae33815dd23de7e69db9d))
+* **deps:** update node lucide-react to ^1.97.0 ([#991](https://github.com/Soli0222/sui/issues/991)) ([8319f36](https://github.com/Soli0222/sui/commit/8319f363923bb3802abd77e2ac6b4676fcb2aba9))
+* **deps:** update node tsx to ^4.23.18 ([#990](https://github.com/Soli0222/sui/issues/990)) ([e8550ac](https://github.com/Soli0222/sui/commit/e8550accf8357595fd3b5d81be7b1dc0477c1467))
+* **deps:** update node typescript-eslint to ^8.79.0 ([#987](https://github.com/Soli0222/sui/issues/987)) ([4027422](https://github.com/Soli0222/sui/commit/4027422773b351d3c3abbff1a9676871bfa4395f))
+
 ## [2.9.0](https://github.com/Soli0222/sui/compare/2.8.0...2.9.0) (2026-12-31)
 
 
